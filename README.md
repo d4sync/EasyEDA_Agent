@@ -70,10 +70,13 @@
 
 | Area | Capabilities |
 | :--- | :--- |
+| **Layout first** | Position, copper, EMI/EMC, current, voltage and heat come before everything else: a written verdict for every chip, plug, coil and transistor, given on its real close-up. |
+| **Fits before it is routed** | A height map of the free space below the case and above the thing it is mounted on, made before the parts are placed; real 3D collision check after it. |
 | **Schematics &amp; parts** | Schematics from code, well-stocked LCSC parts, datasheets downloaded and read. |
 | **Independent checks** | DRC, shorts and opens directly in the Gerber files, return paths, differential pairs, impedance, ESD, manufacturability, stock. |
 | **Existing board audit** | Audit any open board with one command — including boards made without these tools. |
-| **Multi-agent review** | Runs a team of strict reviewer agents who work independently first, then challenge each other's findings. |
+| **Multi-agent review** | Runs a team of strict reviewer agents who work independently first, then challenge each other's findings, in several rounds until nothing important is left. |
+| **Runs by itself** | From one sentence the agent works through all steps, knows which ones to repeat after a change, and keeps backups and a before/after comparison. |
 | **Fab rules** | Stays within the JLCPCB options that cost nothing extra. |
 
 ## Workflow
@@ -115,6 +118,8 @@ sh install.sh
 | :--- | :--- |
 | **Design from scratch** | *"Make me a smartwatch board with an ESP32 and USB-C charging. Decide everything yourself and report when it is done."* |
 | **Audit an existing board** | *"Check the board that is open in EasyEDA. Change nothing, only report."* |
+| **Change one part** | *"U3 is sold out, find a replacement and swap it for me."* |
+| **Will it fit?** | *"Here is the STEP file of the case and the Raspberry Pi. Place the parts so that nothing touches."* |
 | **Expert review debate** | *"Let a team of PCB experts argue about this layout."* |
 
 > **Using another agent?** Tell it to read [`AGENTS.md`](AGENTS.md).

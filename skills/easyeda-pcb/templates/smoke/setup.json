@@ -1,7 +1,7 @@
 {"layers": 4, "outline": {"rect": [0, 0, 40, 30], "r": 3},
  "holes": [["MH1", 3.2, 26.8, 2.2, 4.0, "GND"], ["MH2", 36.8, 26.8, 2.2, 2.2, ""]],
  "cuts": [{"rect": [30, 3, 34, 4.5], "r": 0.7}],
- "keepouts": [{"name": "ANT", "layers": ["all"], "rect": [33, 8, 39, 14], "no": ["pour", "track"]}],
+ "keepouts": [{"name": "ANT", "layers": ["all"], "rect": [33, 8, 39, 14], "no": ["pour", "track"]}, {"name": "MH2", "layers": ["all"], "circle": [36.8, 26.8, 2.5], "no": ["pour", "track"]}],
  "rules": {"clearance": 0.15}, "pair": {"width": [0.13, 0.15, 0.2], "gap": [0.15, 0.16, 0.3]},
  "classes": {"USB": {"nets": ["USB_DP", "USB_DM"], "track_gap": 0.3, "other_gap": 0.2}, "PWR": {"nets": ["VBUS", "3V3"], "width": [0.2, 0.5, 5], "via": [0.3, 0.6]}},
  "pairs": [["USB", "USB_DP", "USB_DM"]]}

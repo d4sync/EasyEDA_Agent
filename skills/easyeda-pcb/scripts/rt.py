@@ -5,6 +5,8 @@ routes/<block>.py, this file only draws it, measures it and says what is wrong b
   rt.py neck  [--board] [W] [NET ...]            places where a net hangs on copper narrower than W mm (EasyEDA's DRC does not see these)
   rt.py img   [--board] out.png x0 y0 x1 y1 [L1,L4] [block]      picture of a region, block highlighted
   rt.py parts [REF ...]                          outside size of every part, and all parts whose outlines overlap (for the placement; the DRC is silent about it)
+  rt.py spot W H X Y [R] [top|bottom] [tall H]   free places for a part or test pad of W x H mm (its outline) within R mm of (X, Y), nearest first; with routes/ the drawn copper counts;
+                                                 "tall 3.2" = only where the case and the thing under the board leave that height (needs `fit3d.py room`)
   rt.py stitch [pitch]                           free spots for plane-net vias, as b.V(...) lines to review and paste
 Before anything is routed, img and check take the live board by themselves. routes/ORDER lists the block files. A block file:
   from rt import Block, P
@@ -30,6 +32,8 @@ def board():
 
 def P(ref, num, dx=0.0, dy=0.0):
     """centre of a pad, plus an offset"""
+    if (ref, str(num)) not in board().by:
+        there = [n for r, n in board().by if r == ref]; sys.exit('routes/ asks for pad %s of %s: %s' % (num, ref, 'this part has the pads ' + ', '.join(there) if there else 'this part is not on the board. New in the schematic? `epcb.py import`, then `place` (auto.py go does both)'))
     p = board().by[(ref, str(num))][5]; return (round(p[4] + dx, 4), round(p[5] + dy, 4))
 
 
@@ -67,6 +71,10 @@ class Block:
         """copper area that clears other nets by itself; lower prio is filled first"""
         self.items.append(('P', net, board().ids[layer], prio, [tuple(map(float, p)) for p in poly], name or '%s_%s' % (net, layer)))
 
+    def Mask(self, layer, poly):
+        """opening in the solder mask over copper of ONE net: for shielding tape, a gasket, a heat pad, more solder on a high-current area"""
+        self.items.append(('M', '', board().ids[layer], 0, [tuple(map(float, p)) for p in poly], None))
+
     def TP(self, net, x, y, d=1.0, layer=None):
         self.items.append(('D', net, board().ids[layer] if layer else 2, float(d), (float(x), float(y)), None))
 
@@ -103,7 +111,7 @@ def say(it, B):
 class Copper:
     """every piece of copper per layer: (net, shape, kind, text, block). Pours are cut back from foreign copper like EasyEDA does."""
     def __init__(self, items, B):
-        self.B, self.L, self.vias, self.items = B, {l: [] for l in B.layer_ids}, [], items; R = B.rules
+        self.B, self.L, self.vias, self.items = B, {l: [] for l in B.layer_ids}, [], [i for i in items if i[1][0] != 'M']; self.masks = [i for i in items if i[1][0] == 'M']; items = self.items; R = B.rules
         for ref, num, net, L, g, row in B.pads:
             for l in B.layers_of(L): self.L[l].append((net, g, 'pad', '%s.%s' % (ref, num) if ref else 'pad ' + num, ref))
         pours = []
@@ -119,6 +127,18 @@ class Copper:
             own = [s[1] for s in self.L[l] if s[0] == net]; t = STRtree(own) if own else None
             for q in getattr(g.buffer(-.05).buffer(.05, 4), 'geoms', [g.buffer(-.05).buffer(.05, 4)]):      # islands without a pad or via are dropped by EasyEDA
                 if t is not None and not q.is_empty and len(t.query(q, 'intersects')): self.L[l].append((net, q, 'pour', say(it, B), bn))
+
+    def sizes(self, scope):
+        """track widths and vias against the net classes of setup.json, as EasyEDA's DRC does"""
+        f = os.path.join(pcblib.root(), 'setup.json'); out = []
+        if not os.path.exists(f): return out
+        for name, k in json.load(open(f, encoding='utf-8')).get('classes', {}).items():
+            w, v = k.get('width'), k.get('via')
+            for bn, it in self.items:
+                if it[1] not in k['nets'] or (scope and bn not in scope): continue
+                if it[0] == 'T' and w and not w[0] - .004 < it[3] < w[-1] + .004: out.append('width %.2f, class %s wants %.2f to %.2f: %s' % (it[3], name, w[0], w[-1], say(it, self.B)))
+                if it[0] == 'V' and v and (it[5] < v[0] - .004 or it[3] < v[1] - .004): out.append('via %.2f/%.2f, class %s wants at least %.2f/%.2f: %s' % (it[5], it[3], name, v[0], v[1], say(it, self.B)))
+        return out
 
     def spacing(self, scope):
         B, R, out = self.B, self.B.rules, []; pairs = {frozenset(p[1:]) for p in B.d.get('pairs', [])}; done = set()
@@ -143,6 +163,9 @@ class Copper:
             if it[0] == 'P' or (scope and bn not in scope): continue
             for L, g, no, nm in B.regions:
                 if (6 if it[0] == 'F' else 5) in no and (it[0] in 'VD' or it[2] in B.layers_of(L)) and shape(it).intersection(g).area > 1e-4: out.append('inside keep-out %s: %s' % (nm or L, say(it, B)))
+        for bn, it in self.masks:
+            g = shape(it); under = {s[0] or 'copper without a net' for s in self.L[it[2]] if s[1].intersection(g).area > 1e-3}
+            if len(under) != 1: out.append('mask opening on %s in (%.1f,%.1f)-(%.1f,%.1f) shows %s, it must lie over one net' % (B.names[it[2]], *g.bounds, ' and '.join(sorted(under)) or 'no copper'))
         H = [(x, y, r, 'hole ' + w, None) for x, y, r, pl, n, w in B.holes] + [(v[1], v[2], v[3], v[4], v[5]) for v in self.vias]; t = STRtree([Point(h[0], h[1]) for h in H])
         for i, h in enumerate(H):
             for j in t.query(Point(h[0], h[1]), 'dwithin', 2 + h[2]) if h[4] is not None else []:
@@ -172,7 +195,8 @@ class Copper:
             return h[0] if h else None
         for v in self.vias:
             if v[0] == net: join(B.layer_ids, Point(v[1], v[2]).buffer(v[3] + .05))
-        P_ = [(p, join(B.layers_of(p[3]), p[4])) for p in B.pads if p[2] == net]; G = defaultdict(list)
+        test = [('', 'test pad (%.2f,%.2f)' % it[4], net, it[2], shape(it), [0, 0, 0, 0, *it[4]]) for bn, it in self.items if it[0] == 'D' and it[1] == net]
+        P_ = [(p, join(B.layers_of(p[3]), p[4])) for p in B.pads + test if p[2] == net]; G = defaultdict(list)
         for p, i in P_: G[f(i) if i is not None else ('none', p[0], p[1])].append(('%s.%s' % (p[0], p[1]) if p[0] else p[1], p[5][4], p[5][5]))
         return sorted(G.values(), key=len, reverse=True), [q for i, (l, q) in enumerate(comps)], f
 
@@ -246,6 +270,24 @@ def render(cu, out, reg, layers, hi=None):
     fig.savefig(out, dpi=170, bbox_inches='tight'); plt.close(fig)
 
 
+def spot(cu, B, a):
+    """where is room? Only a list to choose from: which place is right depends on what the part does"""
+    side = 2 if 'bottom' in a else 1; tall = 0; free = None
+    if 'tall' in a: import fit3d; k = a.index('tall'); tall = float(a[k + 1]); a = a[:k] + a[k + 2:]; free = fit3d.rooms() or sys.exit('height unknown: `fit3d.py room` first')
+    w, h, x, y, *r = [float(v) for v in a if v not in ('top', 'bottom')]; r = r[0] if r else 8; R = B.rules; m = R['clearance']; near = Point(x, y).buffer(r + max(w, h)); from shapely.geometry import box
+    no = [box(c[5], c[6], c[7], c[8]).buffer(.1) for c in B.d['comp'] if c[1] == side and c[5] is not None] + [g.buffer(m) for net, g, k, *_ in cu.L[side] if k != 'pour'] + [Point(q[0], q[1]).buffer(q[2] + .3) for q in B.holes] + [g for L, g, t, _ in B.regions if (2 in t or 5 in t) and side in B.layers_of(L)] + [B.cuts.buffer(R['cut'])]; no = unary_union([g for g in no if g.intersects(near)]); inside = B.outline.buffer(-R['edge']); found = []; n = int(r / .25)
+    for i in range(-n, n + 1):
+        for j in range(-n, n + 1):
+            for turned in ((0, 1) if w != h else (0,)):
+                p, q = x + i * .25, y + j * .25; u, v = (h, w) if turned else (w, h); g = box(p - u / 2, q - v / 2, p + u / 2, q + v / 2); d = math.dist((p, q), (x, y))
+                if d <= r and inside.contains(g) and not g.intersects(no) and (free is None or fit3d.room_at('bottom' if side == 2 else 'top', *g.bounds, free) >= tall): found.append((d, p, q, turned))
+    out = []
+    for f in sorted(found):
+        if all(math.dist(f[1:3], o[1:3]) > max(1., min(w, h)) for o in out): out.append(f)
+    for d, p, q, turned in out[:10]: print('(%.2f, %.2f)%s  %.1f mm away' % (p, q, ' turned by 90' if turned else '', d))
+    print('%d places; copper of any net counts as taken, pours give way. Look at the place in a picture before you use it' % len(out[:10]) if out else 'no room for %.1f x %.1f mm%s within %.1f mm: move the neighbours' % (w, h, ' and %.1f mm height' % tall if tall else '', r)); return not out
+
+
 def main(a):
     if not a or a[0] in ('-h', '--help'): return print(__doc__)
     real = '--board' in a; a = [x for x in a if x != '--board']; B = board()
@@ -264,7 +306,7 @@ def main(a):
         old = json.load(open(pcblib.path('build', 'pushed.json'))).get('pad', []); B.pads = [p for p in B.pads if p[0] or not any(p[3] == o[1] and math.dist(p[5][4:6], o[2:4]) < .02 for o in old)]
     items = [('board', i) for i in B.copper()] if real else [(b.name, i) for b in blocks for i in b.items]; cu = Copper(items, B); cmd, a = a[0], a[1:]
     if cmd == 'check':
-        bad = cu.spacing(set(a)); scope = {i[1] for bn, i in items if bn in a} if a else set(cu.nets()); op = 0
+        bad = cu.spacing(set(a)) + cu.sizes(set(a)); scope = {i[1] for bn, i in items if bn in a} if a else set(cu.nets()); op = 0
         for n in sorted(scope):
             g = cu.groups(n)[0]
             if len(g) > 1: op += 1; print('OPEN %s: %s' % (n, ' | '.join(' '.join(t[0] for t in q[:6]) + (' +%d' % (len(q) - 6) if len(q) > 6 else '') for q in g[:8])))
@@ -279,6 +321,7 @@ def main(a):
             if len(g1) > len(g0): n += 1; print('NECK < %.2f mm in %s: ' % (w, net) + ' | '.join(' '.join('%s(%.1f,%.1f)' % t for t in q[:4]) for q in g1[1:7]) + ' cut off from ' + g1[0][0][0])
         print('nets with a neck below %.2f mm: %d' % (w, n)); return n > 0
     if cmd == 'img': layers = a[5].split(',') if len(a) > 5 else [B.names[1], B.names[2]]; render(cu, a[0], tuple(map(float, a[1:5])), layers, a[6] if len(a) > 6 else None); return print(a[0])
+    if cmd == 'spot': return spot(cu, B, a)
     if cmd == 'stitch':
         net, pitch = B.rules['plane_net'], float(a[0]) if a else 4.0; h, d = B.rules['via']['sig']; R = B.rules
         no = unary_union([s[1].buffer(d / 2 + max(R['clearance'], .2)) for S in cu.L.values() for s in S if s[0] != net and s[2] != 'pour'] + [s[1].buffer(d / 2 + .1) for S in cu.L.values() for s in S if s[2] == 'pad'] + [g.buffer(d / 2) for _, g, types, _ in B.regions if 5 in types or 7 in types] + [Point(x, y).buffer(r + h / 2 + R['hole_hole']) for x, y, r, *_ in B.holes] + [Point(v[1], v[2]).buffer(v[3] + h / 2 + R['hole_hole']) for v in cu.vias] + [B.cuts.buffer(R['cut'] + d / 2)])
@@ -297,4 +340,4 @@ def main(a):
     sys.exit('unknown command ' + cmd)
 
 
-if __name__ == '__main__': sys.exit(main(sys.argv[1:]))
+if __name__ == '__main__': sys.exit(int(bool(main(sys.argv[1:]))))

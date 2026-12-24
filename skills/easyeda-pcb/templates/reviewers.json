@@ -1,0 +1,154 @@
+{
+ "kinds": {
+  "blocks": {
+   "what": "one veteran for each block of the board",
+   "when": "first round of a large board (more than about 150 parts): details inside each block",
+   "fight": true,
+   "pictures": "all",
+   "team": [
+    "block_power",
+    "block_digital",
+    "block_analog",
+    "rival"
+   ]
+  },
+  "whole": {
+   "what": "every reviewer checks the whole board, each from another trade, then they fight it out",
+   "when": "every board; finds the faults between the blocks",
+   "fight": true,
+   "pictures": "all",
+   "team": [
+    "power",
+    "emclab",
+    "laptop",
+    "mechanic",
+    "failure"
+   ],
+   "more": [
+    "mixed"
+   ]
+  },
+  "attack": {
+   "what": "each reviewer asks ONE hard question of the whole board",
+   "when": "batteries, more than 2 A, mains, or a board that will be sold",
+   "fight": true,
+   "pictures": "some",
+   "team": [
+    "faults",
+    "tolerance",
+    "pins",
+    "compliance"
+   ]
+  },
+  "blind": {
+   "what": "new people who are not told what earlier rounds found or decided",
+   "when": "a board that will be sold: catches what everybody has got used to",
+   "fight": true,
+   "pictures": "all",
+   "blind": true,
+   "team": [
+    "blind_power",
+    "blind_signal",
+    "blind_build"
+   ]
+  },
+  "final": {
+   "what": "only what has changed since the last round, and the files for the order",
+   "when": "after every round that led to changes",
+   "fight": false,
+   "pictures": "some",
+   "team": [
+    "delta",
+    "package"
+   ]
+  }
+ },
+ "level": {
+  "small": [
+   "whole"
+  ],
+  "product": [
+   "whole",
+   "attack",
+   "blind"
+  ]
+ },
+ "roles": {
+  "power": {
+   "who": "power electronics engineer, 20 years of chargers, converters and battery packs, has seen boards burn",
+   "task": "Follow every ampere from the source to the load AND back. Check loops of the converters, via counts, copper width, protection levels with tolerance, losses and heat, what happens at plug-in, at a short circuit and with a nearly empty source."
+  },
+  "emclab": {
+   "who": "head of an EMC laboratory, 25 years, has failed thousands of boards",
+   "task": "What will radiate, what will be conducted out on each cable, where will an ESD pulse go? Follow the return current of each fast net on the plane pictures, look at each layer change, connector, slot and flex cable."
+  },
+  "failure": {
+   "who": "failure analyst for field returns, 20 years, only believes what he has seen under a microscope",
+   "task": "How will this board come back from customers? Cracked capacitors near screws and connectors, wrong plugs, moisture, solder joints, parts used at their limit, user errors, missing firmware, a cable pulled at the wrong moment."
+  },
+  "laptop": {
+   "who": "layout lead for laptop mainboards, 25 years, hates sloppy copper",
+   "task": "Judge the craft: placement logic, fan-out, detours, areas cut by vias, ground slivers, pairs, reference planes, stitching. Name the ten ugliest places with a better drawing for each."
+  },
+  "mixed": {
+   "who": "mixed-signal and audio designer, 20 years",
+   "task": "Noise paths: which quiet node lies near which noisy one? Crystals, ADC inputs, feedback nodes, audio, sensors, references, supply filtering, crosstalk between long parallel tracks."
+  },
+  "block_power": {
+   "who": "power electronics engineer, 20 years",
+   "task": "Only the blocks that take in, convert, store or switch power. Every value recalculated from the datasheet, every loop measured on the picture."
+  },
+  "block_digital": {
+   "who": "digital and high-speed designer, 20 years",
+   "task": "Only controllers, memories, USB, displays and radios. Pins, straps, clocks, pairs, resets, levels, return paths."
+  },
+  "block_analog": {
+   "who": "analog designer, 20 years",
+   "task": "Only sensors, audio, references, measuring dividers, protection and connectors to the outside."
+  },
+  "rival": {
+   "who": "chief designer of the competitor, wants to prove that this board is badly made",
+   "task": "Look for the one mistake that would embarrass the owner in public. Take any block."
+  },
+  "faults": {
+   "who": "safety engineer for battery devices, 20 years",
+   "task": "Take each part of the power path and assume that it is shorted, then open, then that two neighbouring pins are bridged. What burns, what limits the current, does anybody notice? List the worst ten faults and what stops each one."
+  },
+  "tolerance": {
+   "who": "worst-case analyst, 20 years in automotive electronics",
+   "task": "Recalculate each threshold, divider, timer, current limit and start-up order with the lowest and highest values of the datasheets, over temperature. Which two limits can overlap? Can a protection lock the device out for ever, for example after deep discharge?"
+  },
+  "pins": {
+   "who": "component engineer who has checked ten thousand symbols",
+   "task": "Every pin of every chip and connector in netlist.txt against the pin table and the land pattern of its datasheet: number, name, net, unused pins, internal pull-ups, absolute maximum, exposed pad, pin 1, cable direction."
+  },
+  "compliance": {
+   "who": "test-house engineer for product safety and radio rules, 20 years",
+   "task": "What would stop the sale? Battery safety, charging temperature window, touch temperature, flame class of the case, distances, markings, sound level, radio modules, papers. Separate what the board must do from what belongs to case, firmware, documents and laboratory."
+  },
+  "blind_power": {
+   "who": "power engineer who has never seen this board",
+   "task": "Draw the power tree yourself from the net list, then judge it on the pictures."
+  },
+  "blind_signal": {
+   "who": "signal-integrity engineer who has never seen this board",
+   "task": "Find the fast nets yourself from the net list, then follow each one with its return path on the pictures."
+  },
+  "blind_build": {
+   "who": "technician who has to order, solder and switch on this board with nothing but the documents and files",
+   "task": "Do it in your head, step by step, and stop at each place where the documents are wrong, missing, ambiguous, or would let you destroy the board. Check labels, polarity marks, parts that must not be fitted, tools, and every measuring point."
+  },
+  "delta": {
+   "who": "design-change reviewer, 20 years",
+   "task": "Only changes.txt: is each change wanted, complete and without side effects? Compare the pictures of the changed places. Then: do the documents still tell the truth after the change?"
+  },
+  "package": {
+   "who": "CAM engineer at a board factory, 20 years",
+   "task": "Only the files for the order: Gerber and drill files, BOM, positions, assembly drawing. Would you make exactly the board that is meant? Same revision everywhere, stock, polarity, slots, mask bridges, paste openings, text sizes."
+  },
+  "mechanic": {
+   "who": "mechanical designer of portable devices and housings, 25 years, has seen boards that did not close into their case",
+   "task": "Will it go together, and stay together? Take the board in your mind, put it on what it is mounted on and into its case. Judge fit/*_room.png, *_parts.png, *_map.png and the photos: height of each part and solder joint against what lies above, below and beside it, plugs with their cable and bending radius, buttons and openings, screw heads and tools, fingers, tolerance of case and boards, swelling cells, air for the hot parts, forces on connectors, order of assembly. Recalculate each clearance that is below 1 mm. What is missing in fit.json? For each collision name a better place for the part."
+  }
+ }
+}

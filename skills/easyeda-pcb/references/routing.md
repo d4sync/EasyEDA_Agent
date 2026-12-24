@@ -1,8 +1,8 @@
 # Placement and routing by hand
 
 ## Placement
-Write `placement.json`: `[["U1", 18.5, 12, 0, "top"], …]`, then `epcb.py place placement.json`, `epcb.py dump`, `rt.py img`. Think in this order:
-1. Things that cannot move: connectors, holes, buttons, displays, antennas with their free area at the board edge.
+Write `placement.json`: `[["U1", 18.5, 12, 0, "top"], …]`, then `epcb.py place placement.json`, `epcb.py dump`, `rt.py img`. Open `build/3d/fit_room.png` first: it shows how tall a part may be at each place, below the case and over the thing the board is mounted on (`mechanics.md`). Think in this order:
+1. Things that cannot move: connectors, holes, buttons, displays, antennas with their free area at the board edge. Then the tall parts (coils, electrolytics, plugs, headers) into the zones that have the height.
 2. The path of the power from the connector to the load, as short and straight as possible, without crossing signals.
 3. Each switching regulator as one tight group. The input capacitor touches the chip's input and ground pins, the coil sits at the switch pin, the feedback parts at the feedback pin, away from the coil.
 4. Crystal beside its pins, away from edges, cables and switch nodes.
@@ -26,6 +26,7 @@ def build():
     b.vgrid('VSYS', 20, 40, 3, 4, 0.9)                                    # via array
     b.F('VSYS', 'L1', [(18, 38), (24, 38), (24, 45), (18, 45)])            # solid area, does not avoid other nets
     b.Pour('GND', 'L2', [(0, 0), (40, 0), (40, 30), (0, 30)], prio=1)      # avoids other nets
+    b.Mask('L4', [(28, 25), (34, 25), (34, 27), (28, 27)])              # opening in the solder mask over copper of one net: shielding tape, gasket, more solder on a high-current area
     b.TP('SDA', 30, 12)                                                 # test pad; on the bottom unless you name the layer: b.TP('SDA', 30, 12, 1.0, 'L1')
     return b
 ```
@@ -33,6 +34,22 @@ def build():
 Comment why, not what. `rt.py check` finds spacing, edge, hole and connection faults before anything touches the board and lists pair lengths. `epcb.py plan` shows what a push would change, `epcb.py push` applies the difference, reloads, compares and runs the DRC. It deletes only copper that an earlier push made; copper drawn by the owner is reported and kept.
 
 Order: power loops → pairs → fast buses → clocks → audio, sensors → slow signals → ground vias at every ground pad → planes → `rt.py stitch` proposals, reviewed one by one.
+
+## The layout walk
+When all blocks are on the board, walk from part to part: `layout.py shots`, then open `build/layout/<part>.png` one after the other (top copper, bottom copper seen from the front, photo of the same place) beside the line that `layout.py` measured. Ask at each stop:
+
+| Look at | Good | Bad, and seen on real boards |
+|---|---|---|
+| Position | order plug → protection → capacitor → chip; hot, noisy and quiet parts apart; room for plug, screwdriver and hand | protection behind the chip, crystal beside the coil, a tall part above the fan |
+| Loop | input capacitor touches the supply and ground pin, 1 to 2 mm | capacitor on the other side of the board, ground end far away from the chip's ground |
+| Width and vias | area up to the pad, as many vias as the current needs plus one | a 3 A input through two vias; a neck where the area meets the pad |
+| Power area | whole | foreign vias in the middle of it, when they could stand 2 mm further |
+| Return path | whole ground below, a ground via beside every layer change | pair over a slot, over the gap of a pour, over another supply |
+| ESD | plug → clamp → chip in one line, own ground via at the clamp | clamp on a branch, ground through a long track |
+| Heat | copper spreads on both sides and in the planes, battery, crystal and display away from it | hot chip on an island of copper, sensor beside it |
+| Craft | 45 degrees, even gaps, short and straight | detours, slivers, tracks that squeeze between pads although there is room |
+
+Repair what you would not defend in front of a layout veteran, then write the verdict: `layout.py judge file.json`. It is bound to the copper within 3 mm: a later change there asks for a new look at that part only. A judgement that only repeats the numbers is not one.
 
 ## What good copper looks like
 - **Return path.** Every fast track has unbroken ground right below it. Where it changes layers a ground via stands beside it, within 1.5 mm. Nothing fast crosses a slot or a gap.

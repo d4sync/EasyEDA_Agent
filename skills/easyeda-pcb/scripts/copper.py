@@ -97,7 +97,7 @@ def drills(folder):
 class Copper:
     def __init__(self, g=None):
         B = self.B = pcblib.Board(); D = pcblib.path('build', 'gerber', 'x'); n = len(B.layer_ids); self.G = g or .05; x0, y0, x1, y1 = B.outline.bounds
-        F = [f for k in ('*.GTL', '*.G[0-9]*', '*.GBL') for f in sorted(glob.glob(os.path.join(D, k)), key=lambda f: int(re.sub(r'\D', '', f.rsplit('.', 1)[1]) or 0))]
+        F = self.files = [f for k in ('*.GTL', '*.G[0-9]*', '*.GBL') for f in sorted(glob.glob(os.path.join(D, k)), key=lambda f: int(re.sub(r'\D', '', f.rsplit('.', 1)[1]) or 0))]
         if len(F) != n: sys.exit('expected %d copper Gerber files in %s, found %d: run `epcb.py gerber`' % (n, D, len(F)))
         if min(map(os.path.getmtime, F)) < os.path.getmtime(B.file) - 900: print('WARNING: the Gerber files are older than the board dump', file=sys.stderr)
         self.X0, self.Y0 = math.floor(x0) - 1., math.floor(y0) - 1.; self.nx, self.ny = [int(round((math.ceil(b) + 1 - a) / self.G)) for a, b in ((self.X0, x1), (self.Y0, y1))]; self.layers = [B.names[i] for i in B.layer_ids]; self.stack = stack(n); self.drill = drills(D)

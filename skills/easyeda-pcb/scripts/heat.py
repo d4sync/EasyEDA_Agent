@@ -3,10 +3,12 @@
   heat.py [case ...] [--grid 0.5]      steady state of the cases in sim.json -> table, build/sim/heat_<case>.npz (overlay.py draws it)
   heat.py step <case> [--from 0.3]     warming up over time after the load jumps from 30 % to 100 %
 sim.json: "heat": {
-  "parts": {"U1": {"W": 0.42, "psi_jb": 25, "tc": 0.003, "share": {"9": 0.8}, "max": 125}},
+  "parts": {"U1": {"W": 0.42, "psi_jb": 25, "tc": 0.003, "share": {"9": 0.8}, "max": 125, "rated_W": 0.25}},
   "cases": {"bench": {"air": 25}, "closed": {"flow": "full_load", "box_mm": [90, 150, 25], "room": 25, "extra_W": 5, "top_gap": 1.2}}}
 parts   W = loss at 25 C junction temperature, take it from the curves of the datasheet; tc = growth per K (copper and MOSFET about 0.0038)
         psi_jb = junction to board in K/W (datasheet; guess when missing: QFN with pad 10, SOT-23 50, SOIC 35, 0805 40); share = part of the heat per pad
+        max = highest chip temperature allowed; rated_W = highest dissipation of this package from the table of absolute maximum ratings (25 C air), derated to 0 W at max.
+        Without thermal data a small package can look cool here and still be far above its rating: always look it up
 cases   air = temperature of the air around the board. Or box_mm + room: a closed plastic case whose inside temperature is calculated,
         wall_k/wall_mm (default 0.2/2), air_lps = litres per second blown through, extra_W = other heat in the case (battery, computer module)
         top_gap / bottom_gap (mm) = still air between that side and a cover, display or battery at temperature top_T / bottom_T
@@ -110,7 +112,8 @@ def steady(m, case, parts, k=1.):
 
 def show(name, m, t, r, e, W, out, parts):
     b = m.board; print('## %s: heat in %.2f W, out %.2f W | air %.0f C | board hottest %.0f, mean %.0f C' % (name, W, out, e['air'], t[:, b].max(), t[:, b].mean())); bad = 0
-    for d, (tj, tb, w) in sorted(r.items(), key=lambda q: -q[1][0]): lim = parts[d].get('max', 125); bad += tj > lim; print('   %-6s chip %5.0f C  board under it %5.0f C  %.2f W  limit %d%s' % (d, tj, tb, w, lim, '  TOO HOT' if tj > lim else '  only %.0f K left' % (lim - tj) if tj > lim - 20 else ''))
+    for d, (tj, tb, w) in sorted(r.items(), key=lambda q: -q[1][0]): lim = parts[d].get('max', 125); rated = parts[d].get('rated_W'); room = rated * min(1, max(0, (lim - e['air']) / (lim - 25))) if rated else 1e9; bad += tj > lim or w > room; print('   %-6s chip %5.0f C  board under it %5.0f C  %.2f W  limit %d%s%s' % (d, tj, tb, w, lim, '  TOO HOT' if tj > lim else '  only %.0f K left' % (lim - tj) if tj > lim - 20 else '', '  ABOVE THE RATING of the package: %.2f W at %.0f C air' % (room, e['air']) if w > room else ''))
+    none = [d for d in r if not parts[d].get('rated_W')]; none and print('   not compared with the rating of the package (rated_W is missing in sim.json): ' + ', '.join(none))
     return bad
 
 
@@ -130,4 +133,4 @@ def main(a):
     print('Estimate from datasheet losses, not a measurement. Say so when you report it.'); return bad > 0
 
 
-if __name__ == '__main__': sys.exit(main(sys.argv[1:]))
+if __name__ == '__main__': sys.exit(int(bool(main(sys.argv[1:]))))

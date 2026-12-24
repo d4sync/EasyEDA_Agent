@@ -6,6 +6,7 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 
 ## USB-C input (device)
 - 5.1 kΩ from **each** CC pin to ground, two separate resistors. One shared resistor fails with some cables.
+- Configuration pins of a PD trigger chip: read what an **open** pin asks for. One common chip has internal pull-ups and asks for 28 V when its pins are left open.
 - Without a PD controller expect 5 V only, and 0.5 A until the CC level says more. With PD: everything on VBUS must survive the highest voltage the controller can ask for, plus the overshoot at plug-in. TVS chosen by its clamp voltage, not by its stand-off voltage.
 - Input capacitance on VBUS before a switch: 1 to 10 µF. More breaks the inrush rule.
 - Both D+ pads and both D− pads joined right at the connector. ESD part next, then the chip.
@@ -19,13 +20,22 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - Reverse polarity: plugs of LiPo cells are not standardised. Print + and − beside the connector and protect with a FET if the owner uses loose cells.
 - Two cells in series need balancing and protection for each cell. The minus of the pack is not ground when the protection sits in the minus line; keep these nets apart in name and copper.
 - A battery supplies tens of amperes into a short: battery copper is fused or protected as near to the connector as possible, no signal vias in between, nothing under screw heads.
-- Shelf current: add up every part that stays connected, dividers too. "Off" for three months should not kill the cell.
+- **No ceramic capacitor directly across a cell before the first fuse or cut-off.** A cracked one is a short that nothing switches off: 2 to 8 A, hot enough to burn. Behind the fuse, or two in series, or a soft-termination type, or leave it out and check the ripple.
+- Think of the cracked capacitor on every rail: does something limit the current and does anybody notice? A fuse that holds 10 A does not see a fault of 3 A.
+- Charging stops outside the temperature window of the **cell** (often 0 to 45 °C) by hardware: the divider at the NTC input decides it, not the firmware. Many chargers go on to 60 °C by default, and return to defaults after their watchdog.
+- Deep discharge: follow the voltage by which the protection cuts off and the one at which charging is allowed again. If nobody charges below the cut-off voltage, a cell that was left in a drawer never comes back. Allow the charger's pre-charge with a time limit.
+- Protection FETs in the minus line: while they are off the ground of the board floats, so no measurement of the battery voltage is valid then.
+- Shelf current: add up every part that stays connected, dividers too. "Off" for three months should not kill the cell. Use the ship mode of the charger; sleep of the controller is not enough.
+- Loose cells: same plug as the cells the owner already has, three pins or another shape where two cells could be exchanged, plug them in one after the other in any order without damage, wires short and twisted, plug and wire rated for the current. For more current solder pads beside the plug.
+- Balancing by a part that works alone, not by firmware.
 - Lowest battery voltage × dropout decides whether 3.3 V holds at the peak current.
 
 ## Switching regulator
 - Input capacitor loop first, everything else later. High-frequency ceramic 100 nF directly at the pins in addition to the large ones.
 - Capacitance at the working voltage, coil by saturation at the peak current and highest temperature.
 - Feedback: divider at the pin, sense track from the output capacitor, not from the coil, away from the switch node.
+- Enable pin with a divider, not with a resistor and capacitor straight from the input: when the input collapses, a charged capacitor holds the pin above VIN, which many sheets forbid.
+- Capacitance under DC voltage at **each** pin, also the minimum the charger's or converter's sheet asks for at its middle node.
 - Bootstrap, soft start, mode pin, enable threshold: read each one. Can it start into a charged output? What does it do below its minimum input?
 - Switch node small, on one layer, no vias if possible.
 - A regulator that fails short puts its input on the output. If something expensive hangs there, an eFuse with over-voltage cut-off between them.
@@ -40,6 +50,7 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - Current limit with tolerance: the lowest value must be above the real peak, the highest below what the copper and connector stand.
 - Slow start fast enough for the load, slow enough for the source.
 - What does it do after a fault: retry or stay off?
+- Over-voltage cut-off: calculate the level at which it comes back, with tolerance. If the lowest return level is below the normal voltage, some boards of a batch stay off for ever. 0.1 % resistors are cheap here.
 
 ## Microcontroller and radio module
 - All supply pins, all with capacitors; the exposed pad to ground with vias.
@@ -48,11 +59,14 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - Radio peaks: an ESP32 draws several hundred mA for a moment. Regulator, capacitors and battery path must supply it without a dip.
 - Module antenna over the board edge or with the free area of the datasheet, no copper on any layer, no battery, display, screw or USB shell nearby.
 - Pins that only exist as inputs, or are used by the flash inside the module: check before the schematic, not after.
+- Default pins of the framework: many cores open a serial port on fixed pins before your code runs. Whatever hangs there sees traffic at each start; do not put a power switch on them.
+- What does the board do when this chip is empty or hangs? Charging, switching off and all protections must work without it.
 - What does every output do before the firmware runs? Motors, backlights, amplifiers and power switches get a resistor that keeps them off.
 
 ## USB data
 - 90 Ω pair, equal length, ground below, no stubs, at most one layer change with ground vias beside it.
 - Hub: crystal and its capacitors, over-current inputs, VBUS switch per port, unused ports as the sheet says.
+- A cable leaves here: a common-mode choke, or its place, close to the connector. Match the length on each side of it by itself.
 - A device must not feed VBUS back to the host.
 
 ## Display on a flex cable
@@ -78,11 +92,18 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - Motion sensor near the middle of a stiff area, away from screws, motors and heat, axes noted on the silkscreen or in the documents.
 - Interrupt lines to pins that can wake the controller.
 
+## Keyboard matrix
+- One diode per key where several keys are pressed together. Series resistors of about 1 kΩ and pull-ups of about 47 kΩ keep ESD and noise out; give the lines time to settle after each row change (calculate R · C with the capacitance of the flex).
+- Every line that leaves the board gets the same protection order as any other contact.
+
 ## Buttons and connectors
 - Everything a finger can reach gets an ESD path. Button lines: resistor plus 100 nF, or debouncing in firmware plus an ESD part.
+- The metal tabs of a connector go to ground, and its keep-out from the drawing (often also on copper under switches) is kept.
+- Distance of a connector from the board edge comes from its drawing: a plug that touches the case first does not reach its contacts.
 - Connector retention: more than the signal pads must be soldered. Hand force on side buttons goes into the board: anchor pads, enough edge.
 - Same connector type for two different voltages: do not. If you must, a clear print.
 
 ## Test points
 - Every rail, ground (several, spread), every bus, reset, boot, enable lines and power-good. 1.0 to 1.5 mm, on one side, reachable when the board is mounted.
+- Pads for a probe get no solder paste (`rt.py` test pads do that by themselves).
 - Print the net name next to each. Check after every change that the text still matches the net.

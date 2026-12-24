@@ -115,7 +115,7 @@ class Board:
         ids = sorted(l[0] for l in d['layers'] if l[0] > 2); self.layer_ids = [1] + ids + [2]        # top, inner..., bottom
         self.names = {i: 'L%d' % (n + 1) for n, i in enumerate(self.layer_ids)}; self.ids = {n: i for i, n in self.names.items()}
         self.pads = [(p[0], p[1], p[2], p[3], pad_shape(p), p) for p in d['pad']]; self.by = {(p[0] or p[1], p[1]): p for p in self.pads}
-        self.outline = outline(d) or box(*unary_union([p[4] for p in self.pads]).buffer(2).bounds)          # no outline yet: box around the pads
+        self.outline = outline(d) or (box(*unary_union([p[4] for p in self.pads]).buffer(2).bounds) if self.pads else box(0, 0, 100, 100))          # no outline yet: box around the pads, or an empty board
         cuts = [eda_poly(f[3]) for f in d['fill'] if f[2] == 12]; self.holes = []                  # (x, y, r, plated, net, what)
         for ref, num, net, L, g, p in self.pads:
             if L != 12 or not p[10]: continue

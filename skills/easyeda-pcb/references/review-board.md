@@ -11,6 +11,8 @@ The owner opens the project, or you do with `epcb.py open FILE`. Make an **empty
 Fill in `pcb.json`: `power_nets`, `fast_nets`, `esd`, `stackup`, `rules` (take the values from EasyEDA's rule dialog; stricter is fine, looser is not). Write `sim.json` with the real currents, `fit.json` if it mounts on something.
 
 ## 3. One command
+`auto.py go` leads through all of this and stops where you are needed. The check itself:
+
 `audit.py`. It reads the board, runs the DRC, exports Gerbers, then runs all offline checks at the same time and writes `build/audit/SUMMARY.md`:
 
 | Check | Finds |
@@ -42,4 +44,4 @@ Sort by damage, not by the order of discovery:
 For each: place (x, y, layer), picture, evidence with number or datasheet page, what happens if nothing is done, the smallest fix. Then list what is good and what you could not check. A short honest list beats a long one: every false alarm costs the owner's trust.
 
 ## 6. Repair
-Only after the owner said yes, or if repair was the order. On a board with foreign copper `epcb.py push` keeps every track it did not create, so remove the replaced pieces deliberately: list them first, compare with the backup, delete, push, DRC, look. After every repair run the full audit again, because a fix is new copper like any other. Finish with a short table: finding, change, check.
+Only after the owner said yes, or if repair was the order. On a board with foreign copper `epcb.py push` keeps every track it did not create, so remove the replaced pieces deliberately: list them first, `auto.py begin "…"`, delete, push, DRC, look, `auto.py diff`. After every repair run the full audit again, because a fix is new copper like any other. Finish with a short table: finding, change, check.

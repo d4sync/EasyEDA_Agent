@@ -1,5 +1,7 @@
 # From idea to Gerber
 
+`auto.py go` runs these stages and stops at every gate that is open; `scenarios.md` holds the other jobs (check, repair, change a part, release …). This page explains what a good result of each stage is.
+
 Each stage has a gate. Do not start the next stage while the gate is open: a mistake found one stage later costs about ten times as much work.
 
 ## 0. Prepare
@@ -32,14 +34,16 @@ One page per function, written as code (`schematic.md`). Look at every page pict
 `setup.json`: outline, holes, cut-outs, keep-outs, layer count, rules, net classes, pairs. Get track widths for pairs from `impedance.py find` with the real stack-up. The owner may have to set the stack-up itself in EasyEDA (Layer manager): the API reads it but the factory order decides it.
 
 ## 6. Placement
-The part of the job that decides the quality. `routing.md` has the method. Connectors and mechanical parts first, then the chips, then each chip's small parts in the order of importance: input capacitor, coil, crystal, decoupling, the rest.
+The part of the job that decides the quality. First the surroundings: `fit.json` with the thing the board is mounted on and the case, `fit3d.py room`, look at the height map. `routing.md` has the method. Connectors and mechanical parts first, then the chips, then each chip's small parts in the order of importance: input capacitor, coil, crystal, decoupling, the rest.
 
 *Gate:* `epcb.py netcheck` 0 wrong, `rt.py parts` and `rt.py check` without overlaps, a 3D picture looked at, `fit3d.py` clean. Show the owner the 3D picture unless they told you to go on alone.
 
 ## 7. Routing
 Block by block: power loops, pairs, fast buses, clocks, audio and sensors, the slow rest, ground vias, planes, stitching. Push and save after every block. Back up the route files before a large change.
 
-*Gate:* DRC 0/0, 0 necks, pairs matched, `look.py` without an open routing picture.
+At the end the layout walk (`routing.md`): a verdict on the close-up of every chip, plug, coil and transistor.
+
+*Gate:* DRC 0/0, 0 necks, pairs matched, `look.py` without an open routing picture, `layout.py` without an open part.
 
 ## 8. Simulate and check
 `audit.py`, then `sim.json` with the real scenarios (normal, worst, charging, closed case). Open the `overlay.py` and `fit3d.py` pictures and decide from them. Fix, repeat.
@@ -47,10 +51,10 @@ Block by block: power loops, pairs, fast buses, clocks, audio and sensors, the s
 *Gate:* `look.py`: every picture opened and judged since the last change of the board.
 
 ## 9. Review
-At least one honest review by yourself with fresh eyes, starting from the net list and the pictures, not from your memory. When the owner wants a serious product: a review team (`review-team.md`), usually two or three rounds until a round finds nothing important.
+At least one honest review by yourself with fresh eyes, starting from the net list and the pictures, not from your memory. When the owner wants a serious product: a review team in several rounds (`review-team.md`, `review.py`), until a round finds nothing important.
 
 ## 10. Finish
-Silkscreen: first the free texts (`labels.py texts texts.json`), then the designators (`labels.py plan`, look, `apply --hide`), test points for every rail and bus, board name and revision, polarity and warnings where a hand could do damage. Then `epcb.py gerber`, `gerber_check.py`, `fab.py all`, `docs/bringup.md`, `HANDOFF.md`.
+Silkscreen: first the free texts (`labels.py texts texts.json`), then the designators (`labels.py plan`, look, `apply --hide`), test points for every rail and bus, board name and revision, polarity and warnings where a hand could do damage. Then the documents from the templates: `docs/bringup.md`, `docs/ordering.md`, `docs/firmware-rules.md` if there is a controller, `HANDOFF.md`. `auto.py release V1` makes the files, checks them again and puts them into one folder.
 
 ## 11. Report
 Short, in the owner's language, with pictures. What works on paper, the limits in plain numbers ("3 A continuous with a small fan, 1.5 A in a closed case"), what is not proven, what the owner has to do next. Ordering and paying is the owner's step.

@@ -16,7 +16,7 @@ PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3
 - Units are 0.01 inch, keep x and y on multiples of 10. Leave 100 units around small parts, more around chips, so that net names do not overlap.
 - Values not in the built-in table go into `parts.json`: `{"R": {"4.99k": "C…"}, "C": {…}}`.
 - Net names: `3V3`, `VBUS`, `USB_DP`/`USB_DM`, clocks with `CLK` or `SCK`. The EMC check guesses fast nets from the names. List power rails in `pcb.json` under `power_nets` to get power flags.
-- After a page is rebuilt its parts are new parts: `epcb.py import` puts them outside the board on the top side, so run `epcb.py place placement.json` and `epcb.py netcheck` again. For a small change on a finished board, editing the one part through the API is less work.
+- After a page is rebuilt its parts are new parts: `epcb.py import` puts them outside the board on the top side, so run `epcb.py place placement.json` and `epcb.py netcheck` again. For another part number, or a part that is not fitted, `sch_build.py update` (or `auto.py go`) exchanges it in place, and nothing moves.
 
 ## Check before you go on
 
@@ -37,4 +37,5 @@ PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3
 - A crystal with load capacitors taken from another board. `calc.py xtal`.
 - Series resistors were left out of a wide fast bus. They cost nothing in the layout phase and save an EMC redesign.
 - Two parts placed so close that the wires of two nets touched. No DRC reported it, two red dots in the picture did. The page builder now names such places; open every page picture all the same.
+- A part was changed in the page, but its value stayed in the simulation, the documents and the shopping list. `auto.py diff` shows what really changed; search the documents for the old number.
 - Names on connectors and test pads did not follow a later net change. Check the printed texts at the end.

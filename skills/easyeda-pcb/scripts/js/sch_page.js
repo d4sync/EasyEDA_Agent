@@ -36,6 +36,10 @@ for (const p of P.parts) {
   const r = await eda.sch_SourcePrimitiveComponent.add({ ...ctx, libraryUuid: d.libraryUuid, name: d.name, x: p.x, y: p.y, designator: p.ref, rotation: p.rot || 0, mirror: !!p.mirror });
   if (!r.ok) { errs.push(`${p.ref}: add failed ${JSON.stringify(r.error)}`); continue; }
   const pid = r.value.primitiveId; created.comps.push(pid);
+  if (p.fit === false) {      // drawn, but not in the parts list. update() writes all properties at once, so the others are read first
+    const h = await eda.sch_SourcePrimitiveComponent.get({ ...ctx, primitiveId: pid }), pr = {}; for (const [k, w] of Object.entries((h.value || {}).properties || {})) if (!['Symbol', 'SymbolName', 'Device', 'DeviceName', 'Devices', 'Footprint', 'FootprintName', 'Footprints', 'Unique ID', 'Designator'].includes(k)) pr[k] = w;
+    const q = await eda.sch_SourcePrimitiveComponent.update({ ...ctx, primitiveId: pid, properties: { ...pr, 'Add into BOM': 'no' } }); if (!q.ok) errs.push(`${p.ref}: could not be marked as not fitted ${JSON.stringify(q.error)}`);
+  }
   const g = await eda.sch_SourcePin.getGeometry({ ...ctx, primitiveId: pid });
   if (!g.ok) { errs.push(`${p.ref}: geometry failed`); continue; }
   const pins = g.value;

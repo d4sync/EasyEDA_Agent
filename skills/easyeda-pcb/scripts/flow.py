@@ -142,7 +142,7 @@ def scenario(C, name, S):
         bad += b; print(text, end='', flush=True)
         for l in range(len(C.layers)): J[l] = np.maximum(J[l], to_grid(R['J'][l], R['g'], .1, s1, 'max')); P[l] += to_grid(R['P'][l], R['g'], .2, s2, 'sum')
     if pool: pool.shutdown()
-    f = pcblib.path('build', 'sim', 'flow_%s.npz' % name); np.savez_compressed(f, J=J, P=P, X0=C.X0, Y0=C.Y0); print('copper loss %.0f mW, %.0f s -> %s' % (P.sum() * 1e3, time.time() - t, f)); return bad
+    f = pcblib.path('build', 'sim', 'flow_%s.npz' % name); np.savez_compressed(f, J=J, P=P, X0=C.X0, Y0=C.Y0, G=C.G); print('copper loss %.0f mW, %.0f s -> %s' % (P.sum() * 1e3, time.time() - t, f)); return bad
 
 
 def conf():
@@ -157,4 +157,4 @@ def main(a):
     S = conf()['flow']; C = copper.Copper(); return sum(scenario(C, n, S[n]) for n in (a or S)) > 0
 
 
-if __name__ == '__main__': sys.exit(main(sys.argv[1:]))
+if __name__ == '__main__': sys.exit(int(bool(main(sys.argv[1:]))))

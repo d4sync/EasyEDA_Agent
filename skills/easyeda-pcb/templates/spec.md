@@ -6,7 +6,14 @@ Date · revision · who decided what
 Who uses it, how, for how long on one charge. Two or three known products of this kind and what we do like them or differently.
 
 ## 2. Mechanics
-Outside size, thickness, which side carries parts, what lies on or under the board, connectors and which way they face, cables, buttons, screws. Sketch or picture.
+Outside size, thickness, which side carries parts, connectors and which way they face, cables, buttons, screws. Sketch or picture.
+
+| Around the board | Side | Height or distance that is left | Source (drawing, STEP, measured) |
+|---|---|---|---|
+| mounted on: | | | |
+| case, inner size and lid: | | | |
+| battery, display, cooler: | | | |
+| plugs with cable, hand, screwdriver: | | | |
 
 ## 3. Rails
 | Rail | From | V min / typ / max | A typ / max | Loads | On when |

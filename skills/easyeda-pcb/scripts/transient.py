@@ -7,7 +7,7 @@ sim.json:
    "caps": {"VSYS": 6.5e-6, "3V3": 24e-6},                          capacitance of every node AFTER the loss by DC voltage (often half of the printed value)
    "links": [["CELL", "VSYS", 0.47]],                               ohms between two nodes: cell, plug, switch, fuse, copper from flow.py; a 4th number = inductance in H (cable: 1e-6 per m)
    "regulators": [{"in": "VSYS", "out": "3V3", "v": 3.3, "r": 0.52, "max": 0.61, "tau": 8e-6}],     r = drop-out voltage / current; max = lowest current limit;
-                                                                    tau = reaction time; "eff": 0.9 = switching regulator (input power = output power / 0.9)
+                                                                    tau = reaction time, from the load-transient figure of the datasheet (a good LDO 1 to 5e-6): a guess of 2e-5 shows an overshoot that does not exist; "eff": 0.9 = switching regulator (input power = output power / 0.9)
    "loads": {"3V3": {"base": 0.1, "pulses": [[0.382, 0.002, 0.004, 0.006]]}},         pulses: [A, start, length, period], period 0 = once
    "start": {"VSYS": 0}, "min": {"3V3": 3.0}, "max": {"VSYS": 5.5}}}    start: node voltage at the beginning (default: settled); min / max: the limits to check
  "charge": {"closed": {"mAh": 250, "A": 0.16, "cells": 1, "vin": 5, "eff": 0, "other_W": 0.1, "room": 30, "K_per_W": 64, "tau_s": 1000, "stop_C": 51, "go_C": 48}}
@@ -75,7 +75,7 @@ def network(name, c):
     for s, col in zip(V, COL * 9):
         t, y = run(c, s); tag = ', '.join('%s %.2f V' % q for q in s.items() if q[0] in c.get('try', s)); r = []
         for n, a in zip(N, ax):
-            lo, hi = float(y[n].min()), float(y[n].max()); w = c.get('min', {}).get(n, -1e9), c.get('max', {}).get(n, 1e9); out = lo < w[0] or hi > w[1]; bad += out; r.append('%s %.2f to %.2f V%s' % (n, lo, hi, '  OUTSIDE THE LIMIT' if out else '')); a.plot(t * 1e3, y[n], color=col, lw=1.6, label='%s: %.2f to %.2f V' % (tag, lo, hi))
+            lo, hi = float(y[n].min()), float(y[n].max()); w = c.get('min', {}).get(n, -1e9), c.get('max', {}).get(n, 1e9); out = lo < w[0] or hi > w[1]; bad += out; lim = [('%s %.2f' % (k, c[k][n])) for k in ('min', 'max') if n in c.get(k, {})]; r.append('%s %.2f to %.2f V (%s)%s' % (n, lo, hi, 'limit ' + ', '.join(lim) + ('' if len(lim) == 2 or 'max' in lim[0] and n not in [g['out'] for g in c.get('regulators', [])] else ', NO %s given' % ('max' if 'min' in lim[0] else 'min')) if lim else 'NO LIMIT given', '  OUTSIDE THE LIMIT' if out else '')); a.plot(t * 1e3, y[n], color=col, lw=1.6, label='%s: %.2f to %.2f V' % (tag, lo, hi))
         print('   %-24s %s' % (tag, ' | '.join(r)))
     for n, a in zip(N, ax):
         for w in ('min', 'max'):
@@ -100,7 +100,7 @@ def main(a):
     if a and a[0] in ('-h', '--help'): return print(__doc__)
     f = os.path.join(pcblib.root(), 'sim.json'); S = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; J = [(network, n, c) for n, c in S.get('time', {}).items()] + [(charge, n, c) for n, c in S.get('charge', {}).items()]; J = [j for j in J if not a or j[1] in a]
     if not J: sys.exit('nothing to do: no "time" or "charge" in sim.json, see transient.py -h')
-    bad = sum(int(g(n, c)) for g, n, c in J); print('%d outside a limit. Calculated from datasheet values, not measured. NOW OPEN the pictures and look at them.' % bad); return bad
+    bad = sum(int(g(n, c)) for g, n, c in J); print('%d outside a limit. Calculated from datasheet values, not measured. Is each "max" really the absolute maximum of the weakest part on that net (datasheet page)? NOW OPEN the pictures and look at them.' % bad); return bad
 
 
 if __name__ == '__main__': sys.exit(bool(main(sys.argv[1:])))

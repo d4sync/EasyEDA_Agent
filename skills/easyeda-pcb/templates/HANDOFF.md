@@ -7,9 +7,9 @@ What is finished, date, DRC result, which files belong to it. What has been prov
 1.
 
 ## How to go on
-- Project: `<name>` in EasyEDA Pro. `epcb.py open <file>` or, if it is open, `epcb.py init <name>`.
-- Skill: easyeda-pcb. After every change: `rt.py check`, `epcb.py push`, look at `epcb.py shot`, `audit.py`.
-- Backups:
+- Project: `<name>` in EasyEDA Pro. `epcb.py up` finds its window again or opens the file.
+- Skill: easyeda-pcb. `auto.py` shows which step is open, `auto.py go` does what can be done alone. Before a change `auto.py begin "what"`, after it `auto.py diff`.
+- Backups: `backup/`, back with `auto.py restore <name>`. Review rounds: `docs/review.md`.
 
 ## Decided by the owner, do not reopen
 -

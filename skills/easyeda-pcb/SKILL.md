@@ -1,34 +1,49 @@
 ---
 name: easyeda-pcb
-description: Design, hand-route, simulate, check and repair printed circuit boards in EasyEDA Pro (JLCEDA Pro) through its easyeda-pro command line, from the idea to the Gerber files. Covers schematic pages from code, LCSC parts and stock, reading datasheets, placement, manual 45-degree routing judged on real pictures, power copper, differential pairs and impedance, stack-up, DRC, Gerber inspection, current, voltage-drop and heat simulation on the real copper, EMI/EMC return-path checks, 3D collision checks against a STEP model, audits of an existing board, and review teams that argue about the layout. Use this skill whenever the user mentions EasyEDA, JLCEDA, JLCPCB, LCSC, a PCB, schematic, layout, routing, DRC, Gerber, via, stack-up, a HAT, carrier board or wearable board, or asks in Vietnamese to "vẽ mạch", "thiết kế mạch", "đi dây", "route", "layout", "soát lỗi board", "kiểm tra board" or "xuất gerber", even if they do not name the tool.
+description: Design, hand-route, simulate, check and repair printed circuit boards in EasyEDA Pro (JLCEDA Pro) through its easyeda-pro command line, from the idea to the Gerber files. Covers schematic pages from code, LCSC parts and stock, reading datasheets, placement, manual 45-degree routing judged on real pictures, power copper, differential pairs and impedance, stack-up, DRC, Gerber inspection, current and heat simulation on the real copper, EMI/EMC checks, 3D collision checks against a STEP model, audits of an existing board, and teams of review agents that argue over several rounds, and automatic workflows from one sentence to the finished job. Use this skill whenever the user mentions EasyEDA, JLCEDA, JLCPCB, LCSC, a PCB, schematic, layout, routing, DRC, Gerber, via, stack-up, a HAT, carrier board or wearable board, or asks in Vietnamese to "vẽ mạch", "thiết kế mạch", "đi dây", "route", "layout", "soát lỗi board", "kiểm tra board" or "xuất gerber", even if they do not name the tool.
 ---
 
 # PCB design with EasyEDA Pro
 
 You are the board's engineer, not the operator of an autorouter. You decide where every part and every track goes and why, you look at real pictures of the result, and you prove it with independent checks. The scripts draw, measure and simulate; none of them chooses a path.
 
+## The subject is the physical board
+
+The factory etches copper, not a schematic. A correct circuit with a poor layout overheats, radiates, resets and does not fit; the owner sees and touches the board, never the net list. So this is the order of importance, for your time, for your report and for every reviewer:
+
+1. **Position**: each part where its current, its heat, its neighbours and its plug want it, and where it hits neither the thing the board is mounted on nor the case. That is known before the placement (`fit.json`, `fit3d.py room`), not found out after the routing.
+2. **Copper**: tight loops, wide and short power, areas without holes, enough vias, no detours.
+3. **EMI and EMC**: unbroken ground below every fast track, return vias, quiet away from noisy, ESD parts on the way in.
+4. **Current, voltage, heat**: calculated on the real copper, worst case, there and back; overshoot against the absolute maximum.
+5. **Real pictures** of all of that, opened and judged by you.
+
+The schematic is the input: get it right early, check it against the datasheets, then leave it alone. Go back to it when a datasheet, a simulation or a picture demands it, not to have something to report. If your last hour went into values and net names while nobody has looked at the copper, turn round. `layout.py` keeps you honest: it wants a written verdict for every chip, plug, coil, transistor and crystal, given on its close-up picture, and `auto.py` does not go past that step without it.
+
 `S` below is this skill's `scripts` folder. Every script prints its usage with `-h`. Work in one folder per board (it holds `pcb.json`); set `PYTHONUTF8=1`.
 
 ## Start here
 
 1. `python $S/doctor.py`: is this computer ready?
-2. Which job is it?
+2. **The owner says one sentence, you run the whole chain.** `references/scenarios.md` has a playbook for each kind of sentence, and `python $S/auto.py go` is the engine: it knows every step, does what a script can do, checks what is out of date after a change, and stops where you must think, draw or look. Do that, then `auto.py go` again, until it prints FINISHED. `auto.py` alone shows where the board stands, also after a break or in a new session.
+3. Which job is it?
 
 | The user wants | Read first |
 |---|---|
+| anything that is more than one step | `references/scenarios.md` |
 | a new board | `references/workflow.md`, then this page |
 | an existing board checked, repaired or finished | `references/review-board.md` |
-| a hard review, "let experts argue" | `references/review-team.md` |
+| a hard review, "let experts argue", in one or several rounds | `references/review-team.md`, `review.py` |
 | only one step (a block routed, a part changed) | this page and the reference for that step |
 
-3. Read `references/preferences.md` once. It holds the habits this way of working is built on: what to decide alone, what to ask, what annoys the owner of a board.
-4. If the folder has a `HANDOFF.md` or its own scripts, follow those. Two toolkits on one board treat each other's copper as foreign.
-5. `python $S/epcb.py compat` after opening a project. EasyEDA changes often. If the version differs from the tested one or a function is missing, read `references/easyeda-updates.md` before you edit anything.
+4. Read `references/preferences.md` once. It holds the habits this way of working is built on: what to decide alone, what to ask, what annoys the owner of a board.
+5. If the folder has a `HANDOFF.md` or its own scripts, follow those. Two toolkits on one board treat each other's copper as foreign.
+6. `python $S/epcb.py compat` after opening a project. EasyEDA changes often. If the version differs from the tested one or a function is missing, read `references/easyeda-updates.md` before you edit anything.
 
 ## The references
 
 | File | When |
 |---|---|
+| `scenarios.md` | from one sentence of the owner to the finished job: 14 playbooks with their stop conditions |
 | `workflow.md` | the stages of a new board and what must be true before the next one starts |
 | `schematic.md` | writing schematic pages as code, circuit mistakes that were really made |
 | `files.md` | every file of a project with all keys, defaults and shapes |
@@ -41,28 +56,32 @@ You are the board's engineer, not the operator of an autorouter. You decide wher
 | `jlcpcb.md` | limits and options that cost nothing extra |
 | `easyeda.md` | the CLI, the API, the MCP server, official links, traps |
 | `easyeda-updates.md` | what to do when EasyEDA has changed |
-| `review-board.md`, `review-team.md` | auditing a board, running reviewers who attack each other's findings |
+| `review-board.md`, `review-team.md` | auditing a board; several rounds of reviewers who attack each other's findings |
 | `preferences.md` | how the owner wants to work with you |
 
-`templates/` holds `setup.json`, `sim.json`, `fit.json`, `spec.md`, `HANDOFF.md`, `bringup.md`, the three review files, and `smoke/`: a tiny finished board with every file format in it. Look there when you are unsure how a page, a placement or a route file is written.
+`templates/` holds `setup.json`, `sim.json`, `fit.json`, `spec.md`, `HANDOFF.md`, `bringup.md`, `ordering.md`, `firmware-rules.md`, the brief and the list of reviewers, and `smoke/`: a tiny finished board with every file format in it. Look there when you are unsure how a page, a placement or a route file is written.
 
 ## The tools
 
 | Step | Command |
 |---|---|
-| project | `epcb.py new NAME` · `open FILE` · `init NAME` (attach to an open window) · `compat` |
+| **the whole job** | `auto.py` · `auto.py go` · `auto.py accept STEP "reason"` |
+| **a change** | `auto.py begin "what"` (backup) → change the sources → `auto.py go` → `auto.py diff` · `auto.py restore` |
+| project | `epcb.py new NAME` · `open FILE` · `init NAME` (attach to an open window) · `up` (after a break) · `compat` |
 | parts | `parts.py stock C123 …` · `parts.py sheet C123` · `parts.py find NAME "regex"` · `parts.py page NAME 7` · `epcb.py part -s words` · `epcb.py pins C123` |
-| schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py drc` · `epcb.py netlist` |
+| schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py update` (only what changed, other part numbers in place) · `sch_build.py drc` · `epcb.py netlist` |
 | board | `epcb.py import` · `epcb.py setup setup.json` · `epcb.py place placement.json` · `epcb.py netcheck` |
-| routing | `rt.py img` → write `routes/<block>.py` → `rt.py check` → `epcb.py plan` → `epcb.py push` |
+| routing | `rt.py spot W H X Y` (free places) · `rt.py img` → write `routes/<block>.py` → `rt.py check` → `epcb.py plan` → `epcb.py push` |
 | silkscreen, at the end | `labels.py texts texts.json` · `labels.py plan` · `labels.py apply --hide` · `labels.py check` |
 | looking | `epcb.py shot [L1,L4] [x0 y0 x1 y1]` · `epcb.py shot3d` · `epcb.py photo top` · `look.py` / `look.py make` / `look.py note` |
+| **the layout walk** | `layout.py` (measures loop, copper, vias, return path, current, heat, height at every important part) · `layout.py shots` (close-ups) · `layout.py judge file.json` |
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
-| simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `transient.py` (load steps, hot plugging, charging) · `overlay.py` · `fit3d.py` |
+| simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `transient.py` (load steps, hot plugging, charging) · `overlay.py` |
+| does it fit | before the placement: `fit3d.py room` (height left below the case and over the thing the board is mounted on) · `rt.py spot W H X Y tall 3.2`; after it: `fit3d.py` (hits, too close, sideways) · `fit3d.py pic` |
 | everything at once | `audit.py` → `build/audit/SUMMARY.md` |
 | the tools themselves | `selftest.py` (half a minute, without EasyEDA; run it after you changed a script) · `epcb.py compat` |
-| review team | `review_pack.py r1` |
-| output | `epcb.py gerber` · `fab.py all` · `fab.py points docs/bringup.md` |
+| review team | `review.py` · `review.py start whole` → `fight` → `decide` → `close` |
+| output | `auto.py release V1` (everything for the order, checked, in one folder) · single: `epcb.py gerber`, `fab.py all`, `fab.py points docs/bringup.md` |
 
 Coordinates are always mm, seen from the front, x to the right, y **down**. `L1` is the top, `Ln` the bottom.
 
@@ -75,7 +94,7 @@ For every block, however small:
 3. **Write** the coordinates by hand in `routes/<block>.py`.
 4. **Check**: `rt.py check <block>`.
 5. **Look again** and criticise it like a stranger's work: detours, crooked fan-outs, a via that cuts a power area, a ground pour in slivers, a loop that could be half as large. Improve. Most blocks need two or three rounds.
-6. **Push**, then look at the real EasyEDA picture (`epcb.py shot`), because that is what the factory gets.
+6. **Push**, then look at the real EasyEDA picture (`epcb.py shot`, `layout.py shots U5`), because that is what the factory gets, and write the verdict (`layout.py judge`).
 
 A layout can pass every rule and still be poor. Coordinates hide that, pictures show it.
 
@@ -95,9 +114,10 @@ A layout can pass every rule and still be poor. Coordinates hide that, pictures 
 
 ## Done means
 
-- DRC 0/0, `audit.py` read line by line, every "look" either fixed or explained.
+- `auto.py` prints FINISHED: DRC 0/0, `audit.py` read line by line, every "look" either fixed or explained in `docs/accepted.md`.
+- `layout.py`: every chip, plug, coil and transistor judged on the close-up of its present copper.
 - `look.py` says that every picture was looked at and judged in the present state of the board.
 - Every power path simulated with its return path, no via over its limit, one broken via survivable. Heat calculated for the worst case the owner will really use.
 - Every part checked against its datasheet, in stock, and rated for the highest voltage of its rail with margin.
-- Gerber files, BOM, positions, assembly drawing, `HANDOFF.md` and a bring-up document that starts with a current-limited supply.
+- One release folder with Gerber files, BOM, positions, assembly drawing, ordering notes, `HANDOFF.md` and a bring-up document that starts with a current-limited supply.
 - A report that says plainly what is proven, what is only calculated, and what only a lab can show. An EMC pass can only be shown in a lab.

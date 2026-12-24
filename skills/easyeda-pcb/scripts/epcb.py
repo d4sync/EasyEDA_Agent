@@ -4,12 +4,15 @@
   new <NAME> [about]     create a local project (schematic + PCB), open it in a visible window and write pcb.json
   setup [setup.json]     board shape, holes, cut-outs, keep-outs, layer count, design rules, net classes, pairs (see templates/setup.json); run it again after a change
   open <file.eprj3>      open a project in a visible window, then init
+  up                     after a break or a restart: find the window of this project again, or open the project
   js <file.js> [json|@file]   run a snippet; args are in __CLI__.args, config values are added as project, pcb, schematic
   part C1234 ... | part -s words     look parts up in the library (LCSC number, name, footprint)
   pins C1234 ...         symbol pins (number, name) and footprint pads of library parts, read this before writing a schematic page
   compat                 is this EasyEDA version the one the tools were tested with, and does every function they use still exist
   api [Class [method]] | api -s words      EasyEDA API reference, short form
   dump                   read the whole board into build/board.json (all offline tools use it)
+  swap R17=C326733 C57=no C57=yes ...     other part number on the finished schematic, or not fitted / fitted; the part keeps its place, wires and copper.
+                         Change pages/*.py as well (`sch_build.py update` does both)
   import                 take schematic changes into the PCB, list added and removed parts
   place <file.json>      [[ref, x, y, rotation, "top"|"bottom"], ...] in mm; designator texts keep their place
   netcheck               schematic page files (pages/*.py) against the pads on the board
@@ -45,11 +48,15 @@ def cfg():
 
 def js(name, args=None, timeout=300, conf=None):
     """run a snippet with its arguments written into the file: no command-line length limit. Raises on any failure."""
-    c = conf or cfg(); f = name if os.path.exists(name) else os.path.join(HERE, 'js', name + '.js')
+    c = conf or cfg()
+    if not c.get('session'): sys.exit('no EasyEDA window belongs to this folder yet: `epcb.py new NAME`, `epcb.py open FILE` or `epcb.py init NAME`')
+    f = name if os.path.exists(name) else os.path.join(HERE, 'js', name + '.js')
     a = {'project': c.get('project'), 'pcb': c.get('pcb'), 'schematic': c.get('schematic'), **(args or {})}; src = open(f, encoding='utf-8').read().replace('__CLI__.args', 'ARGS__')
     fd, tmp = tempfile.mkstemp('.js'); os.close(fd); open(tmp, 'w', encoding='utf-8').write('const ARGS__ = %s;\n%s' % (json.dumps(a), src))
     try: d = cli('invoke', '--session', str(c['session']), '--code-file', tmp, '--timeout', str(int(timeout * 1000)), timeout=timeout + 30)
     finally: os.unlink(tmp)
+    if not d.get('ok') and (d.get('error') or {}).get('code') == 'SESSION_NOT_FOUND' and conf is None:       # EasyEDA was restarted: nothing has run yet, so find the project again and repeat once
+        up(); return js(name, args, timeout, cfg())
     if not d.get('ok'):
         e = d.get('error') or {}; sys.exit('%s failed: %s %s%s' % (os.path.basename(f), e.get('code'), str(e.get('message'))[:600], '\nsession gone? open the project and run `epcb.py init`' if 'SESSION' in str(e.get('code')) else ''))
     return d.get('value')
@@ -65,8 +72,18 @@ def init(want=None, file=None):
     s, v = hit[0]; old = json.load(open('pcb.json', encoding='utf-8')) if os.path.exists('pcb.json') else {}
     if old.get('project') not in (None, v['project']): sys.exit('pcb.json here belongs to another project (%s); use a different folder' % old.get('name'))
     pcbs = [p[0] for p in v['pcbs']]; sch = [p[1] for p in v['schematics']]
-    c = {'rules': {}, 'power_nets': [], **old, 'name': v['name'], 'project': v['project'], 'pcb': old.get('pcb') if old.get('pcb') in pcbs else pcbs[0] if pcbs else None, 'schematic': old.get('schematic') if old.get('schematic') in sch else sch[0] if sch else None, 'session': s['sessionId']}
+    c = {'rules': {}, 'power_nets': [], **old, 'name': v['name'], 'project': v['project'], 'pcb': old.get('pcb') if old.get('pcb') in pcbs else pcbs[0] if pcbs else None, 'schematic': old.get('schematic') if old.get('schematic') in sch else sch[0] if sch else None, 'session': s['sessionId'], 'file': (s.get('path') or '').replace('\\', '/')}
     json.dump(c, open('pcb.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False); print('pcb.json: %s, session %s, PCBs %s, schematics %s' % (c['name'], c['session'], [p[1] for p in v['pcbs']], sch))
+
+
+def up():
+    c = cfg(); f = c.get('file'); S = [s for s in cli('session', 'list')['value'] if s['status'] == 'alive']; norm = lambda p: os.path.normcase(os.path.abspath(p or ''))
+    w = next((s for s in S if s['sessionId'] == c.get('session')), None)
+    if w:
+        if not f and w.get('path'): import pcblib; q = os.path.join(pcblib.root(), 'pcb.json'); raw = json.load(open(q, encoding='utf-8')); raw['file'] = w['path'].replace('\\', '/'); json.dump(raw, open(q, 'w', encoding='utf-8'), indent=1, ensure_ascii=False)
+        return print('the window of %s is open' % c.get('name'))
+    if f and os.path.exists(f): return open_file(f)                         # uses an open window if there is one
+    init(c.get('name'))
 
 
 def loaded(session, seconds=40):
@@ -158,7 +175,8 @@ def same(a, b): return len(a) == len(b) and all(math.dist(p, q) < .03 for p, q i
 
 def design():
     import rt
-    d = {k: [] for k in ('line', 'via', 'fill', 'pour', 'pad')}; R = cfg()['rules']
+    rt._B = None                                             # pads may have moved since the last call
+    d = {k: [] for k in ('line', 'via', 'fill', 'pour', 'pad', 'mask')}; R = cfg()['rules']
     for b in rt.load_blocks():
         for k, net, L, w, g, x in b.items:
             if k == 'T': d['line'].append([net, L, *g, *x, w])
@@ -166,6 +184,7 @@ def design():
             elif k == 'F': d['fill'].append([net, L, [list(p) for p in g]])
             elif k == 'P': d['pour'].append([net, L, [list(p) for p in g], w, x, R['pour_clearance']])
             elif k == 'D': d['pad'].append([net, L, *g, w])
+            elif k == 'M': d['mask'].append([{1: 5, 2: 6}[L], [list(p) for p in g]])
     for p in d['pour']: p[3] = 1 + sorted({q[3] for q in d['pour'] if q[1] == p[1]}).index(p[3])
     return d
 
@@ -210,7 +229,14 @@ def plan(board):
             elif any(o[:2] == (net, L) and same(o[2], q) for o in prev): dele[k].append(i)
             else: kept.append('%s %s layer %s near (%.1f,%.1f)' % (k, net, L, *q[0]))
         add[k] = [t[0] for t in left]
-    left = list(D['pad'])
+    left = [(r, key(r[1])) for r in D['mask']]; prev = [(r[0], key(r[1])) for r in old.get('mask', [])]                       # openings in the solder mask
+    for i, net, L, q, *_ in board['fill']:
+        if L not in (5, 6): continue
+        q = key(pcblib.eda_points(q[0] if q and isinstance(q[0], list) else q)); h = next((t for t in left if t[0][0] == L and same(t[1], q)), None)
+        if h: left.remove(h)
+        elif any(o[0] == L and same(o[1], q) for o in prev): dele['mask'].append(i)
+        else: kept.append('mask opening %s near (%.1f,%.1f)' % ('top' if L == 5 else 'bottom', *q[0]))
+    add['mask'] = [t[0] for t in left]; left = list(D['pad'])
     for p in board['pad']:
         if p[0]: continue
         pm = lambda r: r[0] == p[2] and r[1] == p[3] and math.dist(r[2:4], p[4:6]) < .02; h = next((r for r in left if pm(r)), None)
@@ -233,16 +259,19 @@ def push():
         dele, add, kept = p = plan(b); show(p)
         if not any(map(any, (dele.values(), add.values()))): break
         old = json.load(open(f)) if os.path.exists(f) else {k: [] for k in D}                 # remember old and new until the board is clean, so an interrupted push can still be tidied
-        json.dump({k: old[k] + [r for r in D[k] if r not in old[k]] for k in D}, open(f, 'w'))
+        json.dump({k: old.get(k, []) + [r for r in D[k] if r not in old.get(k, [])] for k in D}, open(f, 'w'))
         r = js('apply', {'del': dele, 'add': add, 'rebuild': bool(dele or add)}, 900); print('applied', r['n'], 'errors', r['nerr'], r['err'] or '')
         js('reopen'); b = dump(True)
     else: sys.exit('the board still differs from routes/ after 3 rounds, see above')
-    json.dump(D, open(f, 'w')); print('board copper = routes/'); drc(False)
+    json.dump(D, open(f, 'w')); print('board copper = routes/'); n = js('no_paste')
+    if n: print('stencil openings removed from %d test pads' % n); js('reopen'); dump(True)
+    drc(False)
 
 
 def drc(reload=True):
     if reload: js('reopen')
     js('open_pcb'); E = js('drc', timeout=600); G = defaultdict(list); import pcblib; json.dump(E, open(pcblib.path('build', 'drc.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    if os.path.exists(pcblib.path('build', 'board.json')): import look; json.dump({'state': look.state(pcblib.Board()), 'errors': len(E), 'open': sum(e[0] == 'Connection Error' for e in E), 'when': time.strftime('%Y-%m-%d %H:%M')}, open(pcblib.path('build', 'drc_state.json'), 'w'))
     for e in E: G[e[0], e[1], str(e[4])].append(e)
     print('DRC: %d errors, %d of them unconnected' % (len(E), sum(e[0] == 'Connection Error' for e in E)))
     for k, L in sorted(G.items(), key=lambda t: -len(t[1])): print('%4d  %s' % (len(L), ' / '.join(k))); [print('        ', e[2], '|', e[3], e[5], e[6] or '') for e in L[:12]]
@@ -321,7 +350,7 @@ def photo(side, px=20):
     O = Image.new('RGB', (round((x1 - x0 + 2) * px), round((y1 - y0 + 2) * px)), 'white')
     for (x, y), im in zip(P, I):
         w, h = round(W * px / s), round(H * px / s); q = im.resize((w, h), Image.LANCZOS); ox = (x - x0 + 1) if m > 0 else (x1 + 1 - x); O.paste(q, (round(ox * px - w / 2), round((y - y0 + 1) * px - h / 2)))
-    f = pcblib.path('build', 'shots', 'photo_%s.png' % side); O.save(f); json.dump({'px': px, 'x0': x0 - 1, 'y0': y0 - 1, 'x1': x1 + 1, 'y1': y1 + 1, 'mirror': m < 0}, open(f[:-4] + '.json', 'w')); import look; look.remember_parts(f); print(f, O.size, '%d views, %.2f px/mm' % (len(P), s))
+    f = pcblib.path('build', 'shots', 'photo_%s.png' % side); O.save(f); json.dump({'px': px, 'x0': x0 - 1, 'y0': y0 - 1, 'x1': x1 + 1, 'y1': y1 + 1, 'mirror': m < 0}, open(f[:-4] + '.json', 'w')); import look; look.remember_parts(f, 'build/silk.json'); look.remember(f[:-4] + '.png#copper'); print(f, O.size, '%d views, %.2f px/mm' % (len(P), s))
 
 
 def step(out=None):
@@ -378,6 +407,26 @@ def compat():
     return bool(v['missing'])
 
 
+def swap(a, page=None):
+    """part numbers and fitted / not fitted on the finished schematic. Only for a new part with the same footprint and the same pins: everything else needs a new page and a new layout"""
+    import pcblib, sch_build
+    where = {}; J = []
+    for f in sorted(glob.glob(os.path.join(pcblib.root(), 'pages', '*.py'))): P = sch_build.load(os.path.basename(f)[:-3]); where.update({p['ref']: (P['page'], os.path.basename(f), p) for p in P['parts']})
+    for q in a:
+        r, v = q.split('='); w = where.get(r)
+        if not w and not page: sys.exit('%s is in no pages/*.py' % r)
+        J.append([page or w[0], r, v]); have = (w[2].get('lcsc') if v[0] == 'C' else 'no' if w[2].get('fit') is False else 'yes') if w else v
+        if have != v: print('note: pages/%s still says %s for %s: change it, or the next build of the page brings it back' % (w[1], have, r))
+    R = js('swap', {'list': J}, 300); [print('  '.join(str(x) for x in r)) for r in R]; bad = [r for r in R if r[1] != 'ok']
+    fb = pcblib.path('build', 'sch', 'built.json'); B = json.load(open(fb, encoding='utf-8')) if os.path.exists(fb) else {}; good = {r[0] for r in R if r[1] == 'ok'}
+    for pg, ref, v in J:                                                            # what stands in EasyEDA now, so that `sch_build.py update` compares with the truth
+        for p in (B.get(pg) or {'parts': []})['parts']:
+            if p['ref'] == ref and ref in good: p.update({'lcsc': v} if v[0] == 'C' else {'fit': v == 'yes'})
+    json.dump(B, open(fb, 'w', encoding='utf-8'), ensure_ascii=False)
+    if not bad: print('then `epcb.py import` and `epcb.py netlist`')
+    return bool(bad)
+
+
 def pins(ids):
     for k, v in js('pins', {'ids': ids}).items():
         if not v: print(k, 'not in the library'); continue
@@ -401,6 +450,8 @@ if __name__ == '__main__':
     a = sys.argv[1:]; c = a.pop(0) if a else ''
     if c in ('', '-h', '--help') or a[:1] in (['-h'], ['--help']): print(__doc__ if c in ('', '-h', '--help') else '\n'.join(l for l in __doc__.splitlines() if l.strip().split(' ')[0].split('/')[0] == c) or __doc__)
     elif c == 'init': init(*a[:1])
+    elif c == 'up': up()
+    elif c == 'swap': sys.exit(swap(a))
     elif c == 'open': open_file(a[0], a[1:])
     elif c == 'new': new(a[0], ' '.join(a[1:]))
     elif c == 'setup': setup(a[0] if a else 'setup.json')

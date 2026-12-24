@@ -8,14 +8,20 @@ Most failures in the lab are geometry: a return current that must go around some
 - `calc.py edge 1.5`: how long a track may be before it matters. It is the rise time that counts, not the clock frequency.
 - Series resistors (22 to 100 Ω) at the source of every fast bus and clock.
 - Common-mode choke or at least a place for it at ports with long cables. Ferrite plus capacitor at the supply of noisy or sensitive blocks.
-- ESD diodes at every contact a person can touch: connectors, buttons, card slots. Low capacitance on fast pairs. Order: contact, clamp, resistor, chip. The clamp's ground via directly at its pad.
+- ESD diodes at every contact a person can touch: connectors, buttons, card slots, keyboards. Low capacitance on fast pairs. Order: contact, clamp, resistor, chip, **in line**: the track runs through the pad of the clamp, not past it with a branch. The clamp's ground via directly at its pad, one of its own.
+- Low-voltage lines (1.8 V, cameras, displays) need clamps for that voltage; a 5 V clamp protects nobody there.
+- The flex cable of a display is often the best antenna of the product. Edges as slow as the display allows, series resistors at the source, ground on both sides of the clock, and a place for shielding: a bare strip of ground copper (`b.Mask`) where a conductive tape or gasket can land costs nothing and saves a new board.
+- Metal stand-offs: decide on purpose whether they are ground, and connect them near the plugs, not beside a quiet circuit.
+- Conducted noise leaves by the charging cable: a ferrite or a small filter at the input, the converter's hot loop away from it.
 
 ## The check
-`emc_check.py --all` looks for ground under the fast tracks, ground vias beside layer changes, the ground fence along the edge, floating copper and the ESD order. Put `"fast_nets"` and `"esd"` into `pcb.json`, otherwise the script guesses. Then look at each reported place.
+`emc_check.py --all` looks for ground under the fast tracks, ground vias beside layer changes, ground areas on the outer layers that lie far from any via (that happens unseen when a track is moved and cuts an area in two: on the trial board three reviewers and the rule check had missed it), the ground fence along the edge, floating copper and the ESD order. Put `"fast_nets"` and `"esd"` into `pcb.json`, otherwise the script guesses. Then look at each reported place.
 
 What the script cannot see, so look for it yourself:
 - Loops: input capacitor – high side – low side – back. The area of this loop decides the noise of the regulator.
 - Tracks that run in parallel for centimetres with a clock or switch node.
+- A crystal, an ADC input or a feedback node within a few millimetres of a coil, on either side of the board.
+- The same net drawn twice side by side: a loop or a stub.
 - A connector with all its signals and one ground pin at the far end.
 - The shield of a connector: one good connection to ground near the connector, no long wire.
 - A cable or flex that leaves the board beside a switch node or a coil.

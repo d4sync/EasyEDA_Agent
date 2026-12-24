@@ -24,11 +24,14 @@ def info(c):
     return None
 
 
+def flags(r, need=None):
+    if not r: return ['no answer']
+    return (['life cycle ' + str(r['productCycle'])] if r.get('productCycle') not in ('normal', None) else []) + (['low stock'] if (r.get('stockNumber') or 0) < max(200, 100 * (need or 1)) else [])
+
+
 def row(c, r, need=None):
     if not r: return '%-10s no answer or no such part: check it by hand at https://www.lcsc.com/product-detail/%s.html' % (c, c)
-    p = r.get('productPriceList') or [{}]; s = r.get('stockNumber') or 0; w = []
-    if r.get('productCycle') not in ('normal', None): w.append('LIFE CYCLE ' + str(r['productCycle']))
-    if s < max(200, 100 * (need or 1)): w.append('LOW STOCK')
+    p = r.get('productPriceList') or [{}]; s = r.get('stockNumber') or 0; w = [q.upper() for q in flags(r, need)]
     return '%-10s %-24s %-16s stock %8d  $%-7s x%-3s %s %s' % (c, str(r.get('productModel'))[:24], str(r.get('encapStandard'))[:16], s, p[0].get('usdPrice', '?'), need or '', str(r.get('productIntroEn') or '')[:60], '  <-- ' + ', '.join(w) if w else '')
 
 
@@ -45,18 +48,21 @@ def main(a):
     if not a or a[0] in ('-h', '--help'): return print(__doc__)
     c, a = a[0], a[1:]
     if c in ('stock', 'bom'):
-        need = {}
+        need = {}; who = {}
         if c == 'bom':
             f = pcblib.path('build', 'netlist.json')
             if not os.path.exists(f): sys.exit('run `epcb.py netlist` first')
             for q in json.load(open(f, encoding='utf-8'))['components'].values():
                 p = q['props']
-                if p.get('Add into BOM') != 'no': k = p.get('Supplier Part') or '(no code) ' + str(p.get('Designator')); need[k] = need.get(k, 0) + 1
+                if p.get('Add into BOM') != 'no': k = p.get('Supplier Part') or '(no code) ' + str(p.get('Designator')); need[k] = need.get(k, 0) + 1; who.setdefault(k, []).append(str(p.get('Designator')))
             a = sorted(need)
         code = [x for x in a if re.match(r'^C\d+$', x)]
         with ThreadPoolExecutor(4) as ex: R = dict(zip(code, ex.map(info, code)))
         for x in a: print(row(x, R[x], need.get(x)) if x in R else x)
         if c == 'bom': print('one board: %d parts, %d codes, about $%.2f in the smallest price step' % (sum(need.values()), len(need), sum(n * float((R.get(k) or {}).get('productPriceList', [{}])[0].get('usdPrice') or 0) for k, n in need.items() if R.get(k) and R[k].get('productPriceList'))))
+        bad = ['%s%s: %s' % (x, ' (%s)' % ' '.join(sorted(who[x])[:6]) if x in who else '', ', '.join(flags(R[x], need.get(x))) if x in R else 'no part number') for x in a if x not in R or flags(R[x], need.get(x))]
+        if c == 'bom': print('hard to buy: ' + '; '.join(bad) if bad else 'every part can be bought')
+        return bool(bad)
     elif c == 'sheet':
         u = a[0]; n = a[1] if len(a) > 1 else None
         if re.match(r'^C\d+$', u):
@@ -67,7 +73,7 @@ def main(a):
         if b[:5] != b'%PDF-': sys.exit('that address did not return a PDF (%d bytes)' % len(b))
         open(f, 'wb').write(b); T = text(f); chars = sum(map(len, T)); print(f, '%d pages, %d characters of text%s' % (len(T), chars, '' if chars > 300 * len(T) else '   mostly pictures: read it with `parts.py page`'))
     elif c == 'find':
-        f = pdf(a[0]); T = open(f[:-4] + '.txt', encoding='utf-8').read().split('=== page ')[1:] if os.path.exists(f[:-4] + '.txt') else None; T = T or ['%d ===\n%s' % (i + 1, t) for i, t in enumerate(text(f))]; k = int(a[2]) if len(a) > 2 else 1; n = 0
+        f = pdf(a[0]); T = open(f[:-4] + '.txt', encoding='utf-8').read().split('=== page ')[1:] if os.path.exists(f[:-4] + '.txt') else None; T = T or ['%d ===\n%s' % (i + 1, t) for i, t in enumerate(text(f))]; k = max(1, int(a[2])) if len(a) > 2 else 1; n = 0
         for t in T:
             pg, L = t.split(' ', 1)[0], t.split('\n')[1:]
             for i, l in enumerate(L):
@@ -86,4 +92,4 @@ def main(a):
     else: print(__doc__)
 
 
-if __name__ == '__main__': main(sys.argv[1:])
+if __name__ == '__main__': sys.exit(int(bool(main(sys.argv[1:]))))

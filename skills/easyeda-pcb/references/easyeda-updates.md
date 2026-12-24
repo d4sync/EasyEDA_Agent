@@ -14,7 +14,7 @@ EasyEDA Pro is updated often, sometimes with changed function names, formats or 
 | functions missing | adapt the scripts first (below), then the smoke test |
 
 ## Smoke test (about ten minutes, on a scratch project, never on the owner's board)
-In a new empty folder: `epcb.py new smoke_test`, one page with a connector, a regulator, two capacitors and a resistor (`templates/smoke` has everything ready, with a README), then `sch_build.py`, `netlist`, `import`, `setup`, `place`, `netcheck`, `push`, `drc`, `gerber`, `gerber_check.py .`, `shot`, `shot3d`, `save`. After each command check the *effect*: read back, count, look at the picture. A function that still exists can behave differently, and `ok: true` will not tell you.
+Quickest way: copy `templates/smoke` into a new empty folder, `epcb.py new smoke_test`, then `auto.py go` until it asks you to look at pictures: it calls every step that touches EasyEDA. By hand: `epcb.py new smoke_test`, then `sch_build.py`, `netlist`, `import`, `setup`, `place`, `netcheck`, `push`, `drc`, `gerber`, `gerber_check.py .`, `shot`, `shot3d`, `save`. After each command check the *effect*: read back, count, look at the picture. A function that still exists can behave differently, and `ok: true` will not tell you.
 
 ## Adapting
 1. Find the replacement in the client itself: `easyeda-pro doc api --search <words>`, `epcb.py api <Class>`. Then the guide https://prodocs.easyeda.com/docs/cli-for-ai.md and the API pages. The remarks in the API text name changes ("REFACTOR since v4.1.68").
@@ -32,3 +32,4 @@ New abilities are worth a look too: search the API for simulation, length tuning
 | Date | Version | What had to change |
 |---|---|---|
 | 2026-12 | 4.1.128 | first version, all commands ran |
+| 2026-12 | 4.1.128 | the schematic check works only while a schematic page is in front (`sch_drc.js` opens one). A part is exchanged with `replace`, which refuses when the new symbol has another shape; `updateAttribute` changes only position and visibility, `update` the values, always all properties at once |

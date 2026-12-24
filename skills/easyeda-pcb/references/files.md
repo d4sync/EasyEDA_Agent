@@ -10,9 +10,14 @@ All sources are small text files, so they can be compared, backed up and rebuilt
 | `setup.json` | you | outline, holes, cut-outs, keep-outs, layers, rules, net classes, pairs |
 | `placement.json` | you | `[["U1", x, y, rotation, "top"], …]`, mm |
 | `routes/<block>.py`, `routes/ORDER` | you | the copper (`routing.md`) |
+| `docs/accepted.md` | `auto.py accept` | what was left as it is on purpose, and why; valid for one result only |
+| `docs/review.md`, `reviewers.json` | `review.py close`, you | record of the review rounds; your own reviewers, same form as `templates/reviewers.json` |
+| `backup/` | `auto.py begin` | sources and project before each change |
+| `release/` | `auto.py release` | the files for the order, one folder per release, with checksums |
 | `docs/looked.md` | `look.py note` | what was seen in each picture, and for which state of the board |
 | `sim.json` | you | scenarios for current, losses and cases for heat, load steps and charging over time (`power-heat.md`) |
-| `fit.json` | you | the thing the board is mounted on (`mechanics.md`) |
+| `fit*.json` | you | the thing the board is mounted on and the case, one file per side (`mechanics.md`) |
+| `docs/layout.md` | `layout.py` | what was measured at each chip, plug, coil, transistor, and your verdict on its close-up |
 | `spec.md`, `HANDOFF.md`, `docs/` | you | for people and for the next session |
 | `build/board.json` | `epcb.py dump` | the live board as every offline tool sees it: dump again after each change made in EasyEDA |
 
@@ -26,13 +31,16 @@ All sources are small text files, so they can be compared, backed up and rebuilt
  "fast_nets": ["^USB_", "^SPI_SCK$"],
  "esd": [{"net": "USB_DP", "connector": "J1.A6", "clamp": "D1.1", "chip": "U1.12"}],
  "stackup": "JLC04161H-3313",
+ "mode": "design", "review": "small", "file": "…",
  "rules": {"clearance": 0.15}
 }
 ```
 
-- The first line is filled in by `new` or `init`. When EasyEDA was restarted the session is gone: `epcb.py init <name>`.
+- The first line is filled in by `new` or `init`. When EasyEDA was restarted the session is gone: `epcb.py up` finds the window again or opens `file` (the scripts also do it by themselves).
 - `power_nets` get power flags in the schematic, `ground_nets` are further grounds next to `rules.plane_net`.
 - `fast_nets` (regular expressions) and `esd` are for `emc_check.py`.
+- `mode`: `design` (own board, all steps) or `audit` (somebody else's, only read). Without it `auto.py` decides from the files.
+- `review`: `small` (one round over the whole board) or `product` (for sale, batteries, power: three kinds of rounds and more).
 - `stackup`: `JLC04161H-3313` (default for 4 layers), `JLC04161H-7628`, `2L-1.6` (default for 2 layers), `2L-1.0`, `2L-0.8`.
 
 `rules`, mm. Only what differs from the default needs to be written. `setup.json` may carry the same block; `epcb.py setup` writes it into EasyEDA **and** into `pcb.json`.

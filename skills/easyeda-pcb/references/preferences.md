@@ -9,6 +9,7 @@ These habits come from a long project with a demanding owner. Use them as the de
 - Answer in the owner's language, short, with the result first. Technical words may stay English.
 
 ## Quality they expect
+- **The layout comes first**: copper, EMI, EMC, heat, current, voltage and physical position. "The schematic alone is not enough" was said to an agent that kept checking values and net names. Parts must hit neither the thing the board is mounted on nor the case; the board shall be as thin as it can be. Report about the board that will be held in the hand.
 - Like the mainboard of a good laptop: calm, regular, dense where useful, nothing accidental.
 - **Manual routing only.** "You are the only one who knows what you are doing, because you can take a picture and judge it yourself." Autorouters are not appreciated, not even self-written ones.
 - 45-degree corners. No tracks on inner ground planes. Pairs matched. Copper areas drawn by hand where they are needed. Thermal vias, stitching, fences and via arrays placed with a reason.
@@ -25,6 +26,12 @@ These habits come from a long project with a demanding owner. Use them as the de
 - D+ and D− with visibly different length.
 - Silkscreen work during the layout phase. It comes last.
 - Claims of perfection. When they doubt, look again with fresh eyes. They were right several times.
+
+## Firmware
+Only on request; layout first. If nothing else is said: Arduino IDE with FreeRTOS. The rules that the hardware imposes are written down during the design (`templates/firmware-rules.md`), because later nobody remembers why.
+
+## Deliverables
+Always in one folder with a date, never loose files of different days: `auto.py release`. Old folders stay, but are named as old. Pictures for the owner carry a title and the state they show.
 
 ## Reports
 What was done, what it means for them, what is proven and what is only calculated, what is left for them to do. No internal names, no ids, no long tables of things that are fine.

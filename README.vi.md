@@ -70,10 +70,13 @@
 
 | Hạng mục | Khả năng |
 | :--- | :--- |
+| **Ưu tiên layout** | Vị trí, đồng, EMI/EMC, dòng, áp, nhiệt đứng trước mọi thứ khác: mỗi chip, cổng cắm, cuộn cảm, transistor đều phải có nhận xét viết ra từ ảnh chụp cận cảnh thật. |
+| **Không cấn ngay từ lúc đặt** | Có bản đồ chiều cao còn trống dưới vỏ và trên thiết bị lắp cùng, lập trước khi đặt linh kiện; đặt xong thì kiểm tra va chạm 3D thật. |
 | **Sơ đồ &amp; linh kiện** | Vẽ sơ đồ bằng code, chọn linh kiện LCSC còn nhiều hàng, tải và đọc datasheet. |
 | **Kiểm tra độc lập** | DRC, ngắn/hở mạch ngay trên Gerber, đường hồi tiếp, cặp vi sai, trở kháng, ESD, khả năng sản xuất, tồn kho. |
 | **Soát board có sẵn** | Kiểm tra bất kỳ board nào đang mở chỉ với một lệnh — kể cả board không làm bằng bộ này. |
-| **Đa agent phản biện** | Lập đội agent đóng vai kĩ sư khó tính, soát độc lập rồi phản biện chéo nhau. |
+| **Đa agent phản biện** | Lập đội agent đóng vai kĩ sư khó tính, soát độc lập rồi phản biện chéo nhau, qua nhiều đợt cho tới khi không còn lỗi quan trọng. |
+| **Chạy tự động** | Từ một câu yêu cầu, agent tự đi hết các bước, tự biết bước nào phải làm lại sau khi sửa, có sao lưu và so sánh trước/sau. |
 | **Chuẩn sản xuất** | Giữ đúng quy cách JLCPCB để không phát sinh phụ phí. |
 
 ## Quy trình
@@ -115,6 +118,8 @@ sh install.sh
 | :--- | :--- |
 | **Thiết kế từ đầu** | *"Làm cho mình một board đồng hồ thông minh dùng ESP32, sạc USB-C, tự quyết hết và báo mình khi xong."* |
 | **Soát board có sẵn** | *"Soát giúp mình board đang mở trong EasyEDA, đừng sửa gì, chỉ báo lỗi."* |
+| **Sửa một chỗ** | *"Con U3 hết hàng rồi, tìm con khác thay giúp mình."* |
+| **Có bị cấn không?** | *"Đây là file STEP của vỏ và Raspberry Pi, đặt linh kiện sao cho không cấn vào đâu nhé."* |
 | **Đội agent phản biện** | *"Cho một đội agent chuyên gia PCB phản biện nhau về layout này."* |
 
 > **Dùng agent khác?** Chỉ cần bảo agent đọc file [`AGENTS.md`](AGENTS.md).

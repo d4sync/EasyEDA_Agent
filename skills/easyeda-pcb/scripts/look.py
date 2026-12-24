@@ -2,7 +2,7 @@
 Every topic counts: schematic, placement, routing on every layer, current, heat, behaviour over time, mechanical fit.
 
   look.py                       what is still open: no picture yet / the board has changed there since / nobody wrote down what they saw
-  look.py make                  take the missing and outdated pictures (EasyEDA pictures, heat and current drawings, fit pictures)
+  look.py make [topic ...]      take the missing and outdated pictures (EasyEDA pictures, heat and current drawings, fit pictures); topic = first word(s), e.g. placement
   look.py note <picture> "what I saw -> what I decided"      after you have OPENED the picture; goes to docs/looked.md
   look.py note notes.json       the same for several pictures: {"L1_0_0_30_24.png": "text", ...}, one text per picture, each about that picture
 A note belongs to the state of the board in the picture. Change copper or parts there, and the picture and the note are out of date: look again.
@@ -36,6 +36,7 @@ def index(): f = pcblib.path('build', 'pictures.json'); return json.load(open(f,
 def forget(start):
     """pictures that no longer show the truth, for example photos after the silkscreen was changed"""
     I = index(); J = {k: v for k, v in I.items() if not k.startswith(start)}; json.dump(J, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
+    if start == 'photo_': json.dump({'silkscreen changed': time.strftime('%Y-%m-%d %H:%M:%S')}, open(pcblib.path('build', 'silk.json'), 'w'))      # the parts are the same, yet the photo has to be judged again
 
 
 def remember(file, box=None, layer=None, *files):
@@ -44,13 +45,21 @@ def remember(file, box=None, layer=None, *files):
     except Exception as e: print('note: the picture was not registered (%s)' % e, file=sys.stderr)
 
 
+def room_state(B, fit): return 'r' + hashlib.sha1(repr([round(v, 1) for v in B.outline.bounds] + [round(B.outline.area, 1), len(B.holes)]).encode()).hexdigest()[:7] + sig(fit)
+
+
+def remember_room(file, fit):
+    """height that is left for parts: depends on the outline and on what lies around the board, not on the parts"""
+    I = index(); I[os.path.basename(file)] = [room_state(pcblib.Board(), fit), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
+
+
 def tasks():
     """[(topic, picture path below build/, state now, how to make it)]"""
     B = pcblib.Board(); R = pcblib.root(); here = lambda *p: os.path.exists(os.path.join(R, *p)); x0, y0, x1, y1 = B.outline.bounds; T = []; whole = state(B) + sig('sim.json'); num = lambda v: float('%.1f' % v)
     for f in sorted(glob.glob(os.path.join(R, 'build', 'sch', '*.png'))): T.append(('schematic', os.path.relpath(f, os.path.join(R, 'build')), hashlib.sha1(open(f, 'rb').read()).hexdigest()[:10], None))
     if not T: T.append(('schematic', os.path.join('sch', '(all pages).png'), '-', '`sch_build.py png <title of the page>`'))
     parts = hashlib.sha1(json.dumps(sorted(map(str, ([c[0], c[1], round(c[2], 2), round(c[3], 2), c[4]] for c in B.d['comp'])))).encode()).hexdigest()[:10]
-    for s in ('top', 'bottom'): T.append(('placement, 3D', os.path.join('shots', 'photo_%s.png' % s), parts, ['photo', s]))
+    for s in ('top', 'bottom'): T.append(('placement, 3D', os.path.join('shots', 'photo_%s.png' % s), parts + (sig('build/silk.json') if here('build', 'silk.json') else ''), ['photo', s]))
     nx, ny = max(1, math.ceil((x1 - x0) / OUTER[0])), max(1, math.ceil((y1 - y0) / OUTER[1])); w, h = (x1 - x0) / nx, (y1 - y0) / ny; names = [B.names[l] for l in B.layer_ids]
     for l in (names[0], names[-1]):
         for j in range(ny):
@@ -63,6 +72,7 @@ def tasks():
     if not sim: T.append(('current and heat', os.path.join('sim', '(none).png'), '-', 'write sim.json (templates/sim.json), then `flow.py`, `heat.py`, `overlay.py`'))
     fits = sorted(os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(R, 'fit*.json')))                    # one file per side of the board
     for c in fits: T += [('mechanical fit', os.path.join('3d', c + f), parts + sig(c + '.json'), ['fit', c]) for f in ('_parts.png', '_map.png')]
+    for c in fits: T.append(('room for parts', os.path.join('3d', c + '_room.png'), room_state(B, c + '.json'), ['room']))
     if not fits: T.append(('mechanical fit', os.path.join('3d', '(none).png'), '-', 'write fit.json: what lies above, below and beside this board? boxes are enough (mechanics.md)'))
     return T
 
@@ -90,21 +100,30 @@ def parts_state():
 
 def remember_parts(file, *files):
     """for pictures in which only the places of the parts matter"""
-    try: I = index(); I[os.path.basename(file) + '#parts'] = [parts_state() + (sig(*files) if files else ''), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
+    try: I = index(); f = [q for q in files if q != 'build/silk.json' or os.path.exists(pcblib.path('build', 'silk.json'))]; I[os.path.basename(file) + '#parts'] = [parts_state() + (sig(*f) if f else ''), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
     except Exception as e: print('note: the picture was not registered (%s)' % e, file=sys.stderr)
 
 
-def make():
+def background(*sides):
+    """heat, current and close-ups are drawn on the photo: it has to show the present copper, not that of the day the parts were placed"""
+    import epcb
+    for s in sides:
+        n = 'photo_%s.png' % s
+        if not os.path.exists(pcblib.path('build', 'shots', n)) or index().get(n + '#copper', [None])[0] != state(pcblib.Board()): epcb.photo(s)
+
+
+def make(topics=()):
     """EasyEDA does one thing at a time; the calculations run beside it"""
     import subprocess, epcb
     here = os.path.dirname(os.path.abspath(__file__)); cmd = lambda *c: [sys.executable, os.path.join(here, c[0]), *c[1:]]; run = lambda *c: subprocess.run(cmd(*c), cwd=pcblib.root()).returncode
-    todo = [(t, f, how, s) for t, f, now, how, s in status() if s in ('NO PICTURE', 'OUTDATED') and how]; [print('%s: %s' % (t, how)) for t, f, how, s in todo if isinstance(how, str)]; todo = [q for q in todo if isinstance(q[2], list)]
+    todo = [(t, f, how, s) for t, f, now, how, s in status() if s in ('NO PICTURE', 'OUTDATED') and how and (not topics or t.startswith(tuple(topics)))]; [print('%s: %s' % (t, how)) for t, f, how, s in todo if isinstance(how, str)]; todo = [q for q in todo if isinstance(q[2], list)]
     sim = [q[2] for q in todo if q[2][0] in ('flow', 'heat')]; calc = None
     if sim:
         if run('epcb.py', 'gerber'): print('no Gerbers, so no current and heat pictures'); sim = []
         else: calc = subprocess.Popen(cmd('flow.py'), cwd=pcblib.root())
     for t, f, how, s in todo:
         if how[0] == 'photo': run('epcb.py', *how)
+    if sim: background(*dict.fromkeys(q[2] for q in sim))
     for l in dict.fromkeys(q[2][1] for q in todo if q[2][0] == 'shot'):                 # many areas of one layer: one picture of the whole layer, cut into pieces
         b = [tuple(map(float, q[2][2:])) for q in todo if q[2][:2] == ['shot', l] and len(q[2]) > 2]
         if len(b) in (1, 2) and not any(q[2] == ['shot', l] for q in todo): [epcb.shot([l] + ['%g' % v for v in t]) for t in b]
@@ -112,8 +131,10 @@ def make():
     for q in todo:
         if q[2][0] == 'time': run('transient.py', q[2][1])
     fit = list(dict.fromkeys(q[2][1] for q in todo if q[2][0] == 'fit'))
-    if fit: run('epcb.py', 'step')
+    room = any(q[2][0] == 'room' for q in todo)
+    if fit or room: run('epcb.py', 'step')
     for c in fit: run('fit3d.py', '-c', c + '.json')
+    if room: run('fit3d.py', 'room')
     if calc:
         t0 = os.path.getmtime(pcblib.path('build', 'gerber')) - 1; calc.wait()                     # exit code 1 can also mean "over the limit", and then the picture matters most
         if any(q[0] == 'heat' for q in sim): run('heat.py')
@@ -141,7 +162,7 @@ def note(a):
 
 def main(a):
     if a and a[0] in ('-h', '--help'): return print(__doc__)
-    if a and a[0] == 'make': make()
+    if a and a[0] == 'make': make(a[1:])
     elif a and a[0] == 'note': return note(a[1:])
     S = status(); O = [s for s in S if s[4] != 'ok']; last = None
     for topic, f, now, how, s in O:

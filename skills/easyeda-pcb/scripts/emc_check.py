@@ -39,6 +39,31 @@ def length(B, net, a, b):
     p, q = [min((B_ for B_ in P if '%s.%s' % (B_[0], B_[1]) == s), key=lambda t: 0) for s in (a, b)]; return -p[4].centroid.distance(q[4].centroid)            # joined by a copper area: straight distance, marked by the minus sign
 
 
+FAR = 15.                                                    # mm through the copper; a strip that long without a via rings from about 2 GHz on and passes on what the track beside it radiates
+
+
+def far_from_via(C, gid, seeds):
+    """ground areas on the two outer layers: longest way through the copper to the next ground via -> [(mm, x, y, layer)] worst place of each region beyond FAR"""
+    from scipy import ndimage as ndi
+    k = 5; g = C.G * k; ny, nx = C.ny // k, C.nx // k; out = []; cross = ndi.generate_binary_structure(2, 1); square = np.ones((3, 3), bool)
+    for l in (0, len(C.layers) - 1):
+        M = (C.own[l][:ny * k, :nx * k] == gid).reshape(ny, k, nx, k).mean((1, 3)) >= .4; D = np.full(M.shape, np.inf); S = np.zeros_like(M)
+        for x, y in seeds:
+            i, j = int((y - C.Y0) / g), int((x - C.X0) / g)
+            if 1 <= i < ny - 1 and 1 <= j < nx - 1: S[i - 1:i + 2, j - 1:j + 2] = True
+        S &= M; D[S] = 0; t = 0
+        while True:                                                                  # a wave that runs through the copper only; cross and square in turn = nearly round
+            t += 1; N = ndi.binary_dilation(S, square if t % 2 else cross) & M & ~S
+            if not N.any() and not (ndi.binary_dilation(S, square) & M & ~S).any(): break
+            D[N] = t * g * 1.17; S |= N
+        lab, n = ndi.label(M & (D > FAR), square)
+        for i in range(1, n + 1):
+            q = np.where((lab == i) & np.isfinite(D), D, -1); a, b = np.unravel_index(q.argmax(), q.shape); area = (lab == i).sum() * g * g
+            if q[a, b] > 0: out.append((q[a, b], (b + .5) * g + C.X0, (a + .5) * g + C.Y0, C.layers[l], area))
+            elif area > 1: a, b = np.argwhere(lab == i)[0]; out.append((np.inf, (b + .5) * g + C.X0, (a + .5) * g + C.Y0, C.layers[l], area))
+    return sorted(out, reverse=True)
+
+
 def main(a):
     if a and a[0] in ('-h', '--help'): return print(__doc__)
     C = copper.Copper(); B = C.B; cfg = pcblib.config(); g = B.rules['plane_net']; gid = C.nets.index(g) if g in C.nets else -1; n = len(C.layers); bad = 0; pat = cfg.get('fast_nets'); rx = re.compile('|'.join(pat) if pat else GUESS, re.I); pair = {x for p in B.d['pairs'] for x in p[1:]}; F = [x for x in C.nets if x and x != g and (x in pair or rx.search(x))]
@@ -63,6 +88,9 @@ def main(a):
         far = [(float(np.hypot(gv[:, 0] - u, gv[:, 1] - v).min()), u, v) for u, v in V[x]]; w = [t for t in far if t[0] > 1.5]; bad += bool(w)
         if w or ('--all' in a and far): print('  %-14s %d vias, %s' % (x, len(far), ' '.join('%.1f mm at (%.1f,%.1f)' % t for t in w) or 'all have one, farthest %.1f mm' % max(far)[0]))
         if len(far) > 2 and x in pair: print('  %-14s NOTE %d vias on a differential pair' % (x, len(far)))
+    print('\n2b. GROUND AREAS ON THE OUTER LAYERS FAR FROM A GROUND VIA (over %g mm through the copper; typical after a track was moved and cut the area in two)' % FAR); far = far_from_via(C, gid, gv); bad += len(far)
+    for d, x, y, l, m in far[:12]: print('  %s (%.1f, %.1f): %s, %.0f mm2  add a via there: `rt.py stitch`' % (l, x, y, 'no via at all in this piece' if d == np.inf else '%.0f mm to the next one' % d, m))
+    if not far: print('  none')
     ring = B.outline.exterior; s = sorted(ring.project(pcblib.Point(*p)) for p in gv if ring.distance(pcblib.Point(*p)) < 3); print('\n3. GROUND VIAS ALONG THE EDGE (gap under 7 mm keeps the edge quiet up to about 1 GHz)')
     if s:
         gap = sorted(((b - q, q) for q, b in zip(s, s[1:] + [s[0] + ring.length])), reverse=True); at = lambda d: ring.interpolate(d % ring.length); print('  %d vias; biggest gaps: %s' % (len(s), ', '.join('%.1f mm from (%.0f,%.0f) to (%.0f,%.0f)' % (d, at(q).x, at(q).y, at(q + d).x, at(q + d).y) for d, q in gap[:5])))
