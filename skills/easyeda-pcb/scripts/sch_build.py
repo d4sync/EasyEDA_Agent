@@ -46,7 +46,11 @@ def png(page):
 def main(a):
     if not a or a[0] in ('-h', '--help'): return print(__doc__)
     if a[0] == 'png': return png(a[1])
-    if a[0] == 'drc': [print(json.dumps(e, ensure_ascii=False)[:300]) for e in epcb.js('sch_drc') or ['no errors']]; return
+    if a[0] == 'drc':
+        G = {}
+        for e in epcb.js('sch_drc') or []: G.setdefault((e.get('type'), e.get('rule')), []).extend(str(p.get('name')) for p in e.get('primitives') or [{}])
+        for (t, r), n in sorted(G.items(), key=lambda q: str(q[0])): print('%s %s x%d: %s%s' % (t, r, len(n), ', '.join(n[:20]), ' ...' if len(n) > 20 else ''))
+        bad = sum(len(n) for (t, r), n in G.items() if t != 'warn'); print('schematic DRC: %d errors, %d warnings' % (bad, sum(map(len, G.values())) - bad)); return bad > 0
     everything = {os.path.basename(f)[:-3]: load(os.path.basename(f)[:-3]) for f in glob.glob(os.path.join(pcblib.root(), 'pages', '*.py'))}; refs = [p['ref'] for P in everything.values() for p in P['parts']]
     dup = {r for r in refs if refs.count(r) > 1}
     if dup: sys.exit('the same designator is used twice: %s' % sorted(dup))

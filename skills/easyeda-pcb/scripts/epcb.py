@@ -310,7 +310,7 @@ def step(out=None):
 def netlist():
     """build/netlist.json and a readable build/netlist.txt: every part with value, codes, position and pins, then every net"""
     import pcblib
-    n = json.loads(js('netlist')); json.dump(n, open(pcblib.path('build', 'netlist.json'), 'w', encoding='utf-8'), ensure_ascii=False); B = pcblib.Board(); P = {c[0]: c for c in B.d['comp']}; key = lambda s: [(0, int(t), '') if t.isdigit() else (1, 0, t) for t in re.findall(r'\d+|\D+', s)]; L, N = [], defaultdict(list); C = {c['props'].get('Designator'): c for c in n['components'].values()}
+    n = json.loads(js('netlist')); json.dump(n, open(pcblib.path('build', 'netlist.json'), 'w', encoding='utf-8'), ensure_ascii=False); P = {c[0]: c for c in pcblib.Board().d['comp']} if os.path.exists(pcblib.path('build', 'board.json')) else {}; key = lambda s: [(0, int(t), '') if t.isdigit() else (1, 0, t) for t in re.findall(r'\d+|\D+', s)]; L, N = [], defaultdict(list); C = {c['props'].get('Designator'): c for c in n['components'].values()}
     for d in sorted((d for d in C if d), key=key):
         p, q, s = C[d]['props'], P.get(d), []
         for k, i in sorted(C[d]['pinInfoMap'].items(), key=lambda t: key(t[0])): net = i.get('net') or 'NC'; nm = i.get('name') or ''; s.append('%s%s=%s' % (k, '' if nm in ('', k) else '(%s)' % nm, net)); N[net].append('%s.%s' % (d, k))

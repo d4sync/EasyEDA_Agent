@@ -65,7 +65,7 @@ for (const p of P.parts) {
     const ex = pin.x + dx * L, ey = pin.y + dy * L;
     const isG = GROUND.has(net), isP = POWER.has(net);
     const useFlag = (isG && dy === -1) || (isP && dy === 1);
-    const kx = pin.x + dx * Math.round(L * 0.4), ky = pin.y + dy * Math.round(L * 0.4);
+    const kx = pin.x + dx * Math.round(L * 0.04) * 10, ky = pin.y + dy * Math.round(L * 0.04) * 10;      // on the 0.1 inch grid, otherwise the DRC warns about every net name
     const w = await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: useFlag ? [pin.x, pin.y, ex, ey] : [ex, ey, kx, ky, pin.x, pin.y], net: useFlag ? undefined : net });
     if (!w.ok) { errs.push(`${p.ref}.${pin.pinNumber} wire failed ${JSON.stringify(w.error)}`); continue; }
     created.wires.push(w.value.primitiveId);

@@ -12,6 +12,7 @@ PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3
 
 - `epcb.py pins C5446` first: pin numbers and names exactly as the symbol has them, and the pad numbers of the footprint.
 - `sch_build.py 01_power` builds or rebuilds the page and draws `build/sch/<page>.png`. Open the picture. Any pin you did not mention is an error, so nothing is forgotten silently. `NC` puts a no-connect mark.
+- The page is A4: 1170 wide, 825 high, y points **up**. The title block covers x > 460, y < 200: keep parts and texts out of it.
 - Units are 0.01 inch, keep x and y on multiples of 10. Leave 100 units around small parts, more around chips, so that net names do not overlap.
 - Values not in the built-in table go into `parts.json`: `{"R": {"4.99k": "C…"}, "C": {…}}`.
 - Net names: `3V3`, `VBUS`, `USB_DP`/`USB_DM`, clocks with `CLK` or `SCK`. The EMC check guesses fast nets from the names. List power rails in `pcb.json` under `power_nets` to get power flags.
