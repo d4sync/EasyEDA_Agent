@@ -91,7 +91,7 @@
 
 **Requires:** [EasyEDA Pro](https://easyeda.com/page/download) (`4.1+`) · [Python](https://www.python.org/downloads/) (`3.10+`) · [Claude Code](https://claude.com/claude-code)
 
-Download this repository, open a terminal in its folder and run:
+Download this repository, unzip it and **double-click `install.bat`**. Or open a terminal in its folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1

@@ -91,7 +91,7 @@
 
 **Yêu cầu:** [EasyEDA Pro](https://easyeda.com/page/download) (`4.1+`) · [Python](https://www.python.org/downloads/) (`3.10+`) · [Claude Code](https://claude.com/claude-code)
 
-Tải repo này về, mở terminal trong thư mục repo và chạy:
+Tải repo này về, giải nén rồi **bấm đúp vào `install.bat`**. Hoặc mở terminal trong thư mục repo và chạy:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
