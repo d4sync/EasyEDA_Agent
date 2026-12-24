@@ -44,7 +44,7 @@ The model does not show: plugs and cables with their bending radius, flex cables
 
 Parts without a 3D model are missing in the STEP file, so list them (compare the part count with the solids of `look`) and give them a height by hand.
 
-Needs a second Python environment because the CAD library is large, see `fit3d.py -h`.
+Needs a second Python environment because the CAD library is large: `fit3d.py setup` makes it once for all projects.
 
 ## Something on both sides, or parts without a 3D model
 One file per side: `fit_front.json`, `fit_back.json`, run `fit3d.py -c fit_back.json`. Parts without a 3D model are listed as "NOT CHECKED"; give them as boxes under `"own"` with the height of their datasheet. Solder joints of plugs on the far side belong there too (0.3 mm).

@@ -67,6 +67,7 @@ Like a small new board inside the old one.
 5. All scenarios of `sim.json` again, review round `final`, or `whole` when the block carries the power.
 
 ## 8 Does it fit
+First time on this computer: `fit3d.py setup` (CAD library, once, about 600 MB; the owner has it already when `doctor.py` says so).
 `mechanics.md`. Model or boxes, the case included → `fit.json` → `fit3d.py room` (what height is left where) and `fit3d.py` (what hits) → **open the pictures** → decide. If it hits: move the parts, not the numbers; `rt.py spot W H X Y` lists free places; keep the picture before and after for the owner. Take the whole cluster along, never one part of a loop. Repeat until nothing is red and until the picture, not only the table, looks right.
 
 ## 9 Review team, several rounds

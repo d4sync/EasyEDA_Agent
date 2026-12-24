@@ -1,5 +1,6 @@
 """Does the board fit on, under or inside something else? Real clearances between two STEP models: this board and a computer module, a case, a cooler.
 
+  fit3d.py setup                    once per computer: the CAD library for reading STEP models
   fit3d.py look other.step          size and biggest parts of the other model, to find out how it lies in its own coordinates
   fit3d.py                          clearance of every part, from fit.json -> table, build/3d/fit_map.png (height left over every place) and
                                     build/3d/fit_parts.png (the other thing seen from above with this board's parts drawn where they will sit)
@@ -25,8 +26,8 @@ An .npz made by step2mesh.py is accepted instead of a .step. No model of a batte
 Parts of this board without a 3D model are named, because nobody checks them. Add them from their datasheet: "own": [["J2", x0, y0, x1, y1, 3.6]]   front-view mm,
 height above the top side, negative = below the bottom side.
 Several neighbours (display in front, battery behind)? One file per side: fit3d.py -c fit_back.json [map|pic]; the pictures are then called fit_back_parts.png and so on.
-Needs a second Python environment because the CAD library is big: `python -m venv cad` and `cad/Scripts/pip install cadquery-ocp vtk pillow numpy scipy shapely`,
-then put "cad_python": "<path to that python>" into fit.json or set the variable EPCB_CAD_PYTHON."""
+Needs a second Python environment because the CAD library is big (about 600 MB): `fit3d.py setup` makes it once, in the folder .easyeda-pcb/cad of your home directory, and every
+project finds it there. Another place: "cad_python": "<path to that python>" in fit.json, or the variable EPCB_CAD_PYTHON."""
 import json, math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 G = .1
@@ -56,13 +57,31 @@ def converted(cfg):
     return new(os.path.join(d, 'board.step'), os.path.join(d, 'board.npz')) and all(f.endswith('.npz') or new(os.path.join(pcblib.root(), f), os.path.join(d, os.path.splitext(os.path.basename(f))[0] + '.npz')) for f in F)
 
 
+def cad_python(cfg=None):
+    """the Python that has the CAD library: variable, fit.json, or the place where `setup` puts it"""
+    home = os.path.join(os.path.expanduser('~'), '.easyeda-pcb', 'cad', *(('Scripts', 'python.exe') if os.name == 'nt' else ('bin', 'python')))
+    return next((p for p in (os.environ.get('EPCB_CAD_PYTHON'), (cfg or {}).get('cad_python'), home) if p and os.path.exists(p)), None)
+
+
+def setup():
+    """makes the environment once; can be repeated"""
+    if cad_python(): print('there already: ' + cad_python())
+    else:
+        d = os.path.join(os.path.expanduser('~'), '.easyeda-pcb', 'cad'); print('making %s, about 600 MB, a few minutes' % d, flush=True)
+        if subprocess.run([sys.executable, '-m', 'venv', d]).returncode: sys.exit('the environment could not be made')
+    p = cad_python(); q = lambda *c, **k: subprocess.run([p, *c], **k).returncode
+    if q('-c', 'import OCP, vtk, numpy, PIL', stderr=subprocess.DEVNULL) and q('-m', 'pip', 'install', '--disable-pip-version-check', '-q', 'cadquery-ocp', 'vtk', 'numpy', 'pillow'): sys.exit('the CAD library could not be installed, see the message above')
+    if q('-c', 'import OCP, vtk, numpy, PIL'): sys.exit('installed, but it does not start, see the message above')
+    print('the collision check is ready: ' + p); return 0
+
+
 def again(cfg, a):
     """run in the CAD environment if this one has no CAD library"""
     if not a and cfg and converted(cfg): return None
     try: import OCP; return None                              # noqa
     except ImportError: pass
-    py = os.environ.get('EPCB_CAD_PYTHON') or cfg.get('cad_python')
-    if not py or os.environ.get('EPCB_CAD'): sys.exit('no CAD library here. ' + __doc__.split('Needs a')[1].join(['Needs a', '']))
+    py = cad_python(cfg)
+    if not py or os.environ.get('EPCB_CAD'): sys.exit('no CAD library here, so nothing was measured. Run `fit3d.py setup` once')
     return subprocess.run([py, os.path.abspath(__file__), *sys.argv[1:]], env={**os.environ, 'EPCB_CAD': '1'}).returncode
 
 
@@ -308,6 +327,7 @@ def part_heights(cfg):
 def main(a):
     global TAG
     if a and a[0] in ('-h', '--help'): return print(__doc__)
+    if a and a[0] == 'setup': return setup()
     if a and a[0] == '-c': TAG = os.path.splitext(os.path.basename(a[1]))[0]; a = a[2:]
     if a and a[0] == 'room':
         import glob, time
