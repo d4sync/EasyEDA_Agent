@@ -22,7 +22,7 @@ Cases: the bench (what the owner will compare with first), and the closed case w
 
 Judge: chip at least 20 K below its limit in the worst case, plastic connectors and battery below 60 °C, a surface that a hand touches below about 45 °C (metal) or 55 °C (plastic).
 
-`overlay.py heat closed top` draws the result on the real picture of the board. Show it to the owner.
+`overlay.py heat closed top` and `overlay.py flow full_load top` draw the results on the real picture of the board. **Open both before you decide**: a table says which chip is hot, the picture says whether the heat can spread, which cold area lies next to it, and whether a hot spot reaches the battery, the crystal or the display. The current picture shows bottlenecks as bright necks in an otherwise dark area. Write down what you saw and what you changed, then open the picture again. Show the last one to the owner.
 
 ## Improving
 More copper area at the hot pad on the same layer, then vias to the other side and copper there, then the inner planes. Move heat sources apart, keep them away from batteries, crystals and electrolytics. A second small part (two MOSFETs, a larger coil) often beats all copper. A few holes in the case and a small fan are worth more than anything on the board: say so if that is the truth.

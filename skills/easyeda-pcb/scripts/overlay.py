@@ -55,7 +55,7 @@ def main(a):
     else:
         l = 0 if side == 'top' else -1; J_ = z['J'][l].astype(float); hi = max(5., float(np.ceil(J_.max()))); lo = .02 if hi < 6 else .1; q = onto(J_, .1, float(z['X0']), float(z['Y0']), m, lum.shape); norm = LogNorm(lo, hi); C = plt.cm.inferno(norm(np.clip(q, lo * 1.001, hi)))[..., :3]; al = np.clip((np.log10(np.maximum(q, 1e-4)) - np.log10(lo * .6)) / .8, 0, 1)[..., None] * .93; J = lum[..., None] * np.array([.42, .46, .55]) * (1 - al) + C * al; J[bg] = 1
         frame(J, m, win, '%s, copper on the %s: direct current, calculated' % (name, side), plt.cm.inferno, norm, 'A per mm of copper width', [t for t in (.03, .1, .3, 1, 3, 10, 30) if lo <= t <= hi])
-    plt.savefig(out, dpi=110); print(out)
+    plt.savefig(out, dpi=110); print(out); print('NOW OPEN this picture and look at it before you decide anything (references/power-heat.md)')
 
 
 if __name__ == '__main__': main(sys.argv[1:])

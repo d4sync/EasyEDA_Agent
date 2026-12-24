@@ -79,6 +79,7 @@ A layout can pass every rule and still be poor. Coordinates hide that, pictures 
 
 ## Rules that do not bend
 
+- **Decide from pictures you have opened yourself.** Every tool that writes a picture (`shot`, `photo`, `img`, `fit3d.py`, `overlay.py`, schematic pages, datasheet pages) writes it for you, not only for the owner. Open it, say in a sentence what you see and what follows from it, change something, open the next one. A path in a report is not a look. If you cannot open pictures, say so to the owner instead of pretending.
 - **No autorouter of any kind**, neither EasyEDA's nor self-written path finding. It does not know what a track is for.
 - **45-degree corners.** On 4 layers use SIG-GND-GND-SIG: inner layers are whole ground planes, no tracks.
 - **Never loosen a design rule to make an error disappear.** Fix the copper. If a rule cannot be met, say so and explain.
