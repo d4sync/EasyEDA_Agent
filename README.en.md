@@ -6,7 +6,11 @@ A skill and a set of tools that let an AI agent (Claude Code and similar) **desi
 
 The agent works like a layout engineer. It decides on every track, takes pictures of the board to judge and correct its own work, then proves the result with independent checks. No autorouter.
 
-![4-layer board routed by the agent](docs/images/board.jpg)
+<p align="center">
+  <img src="docs/images/board_3d.png" alt="4-layer board routed by the agent" height="440" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/board_thuc_te.png" alt="HAT board mounted on a Raspberry Pi 5 in 3D view" height="440" />
+</p>
 
 *A real design made this way: a Raspberry Pi 5 HAT, 86 × 137 mm, 4 layers, 328 parts, with a two-cell charger, USB hub, display, keyboard and audio. Picture from the 3D view of EasyEDA Pro. The board has not been manufactured yet.*
 

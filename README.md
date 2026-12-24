@@ -6,9 +6,13 @@ Bộ kỹ năng và công cụ để AI agent (Claude Code và các agent tươn
 
 Agent làm việc như một kĩ sư layout: tự quyết định từng đường dây, chụp ảnh board để tự nhìn và tự sửa, rồi chứng minh bằng các phép kiểm tra độc lập. Không dùng autoroute.
 
-![Board 4 lớp do agent đi dây](docs/images/board.jpg)
+<p align="center">
+  <img src="docs/images/board_3d.png" alt="Board 4 lớp do agent đi dây" height="440" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/board_thuc_te.png" alt="Board HAT gắn với Raspberry Pi 5 trong khung 3D" height="440" />
+</p>
 
-*Board thật đã làm bằng quy trình này: HAT cho Raspberry Pi 5, 86 × 137 mm, 4 lớp, 328 linh kiện, có sạc 2 pin, USB hub, màn hình, bàn phím, âm thanh. Ảnh chụp từ khung 3D của EasyEDA Pro. Board này chưa được sản xuất.*
+<p align="center"><em>Board thật đã làm bằng quy trình này: HAT cho Raspberry Pi 5, 86 × 137 mm, 4 lớp, 328 linh kiện, có sạc 2 pin, USB hub, màn hình, bàn phím, âm thanh. Ảnh chụp từ khung 3D của EasyEDA Pro. Board này chưa được sản xuất.</em></p>
 
 ## Làm được gì
 
