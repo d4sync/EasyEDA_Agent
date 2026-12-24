@@ -21,7 +21,7 @@ Choose with `parts.py stock`. Plenty of stock comes before a small price advanta
 *Gate:* every IC has a page of notes: pinout, limits, required external parts, layout advice, states at power-up.
 
 ## 3. Power budget
-A table of rails with typical and maximum current, then `calc.py` for dividers, coils, regulators. Decide linear or switching from the heat, not from habit. Check every maximum rating against the highest voltage that can appear: charger maximum, hot-plug ringing, a regulator that fails high.
+A table of rails with typical and maximum current, then `calc.py` for dividers, coils, regulators. Decide linear or switching from the heat, not from habit. Check every maximum rating against the highest voltage that can appear: charger maximum, hot-plug ringing, a regulator that fails high. Add a line for the worst heat in the closed case: loss of the charger and of every linear regulator while charging, with everything else active. It often decides the charge current.
 
 ## 4. Schematic
 One page per function, written as code (`schematic.md`). Look at every page picture. Run `sch_build.py drc` and read `build/netlist.txt` pin by pin against the datasheets.
@@ -50,7 +50,7 @@ Block by block: power loops, pairs, fast buses, clocks, audio and sensors, the s
 At least one honest review by yourself with fresh eyes, starting from the net list and the pictures, not from your memory. When the owner wants a serious product: a review team (`review-team.md`), usually two or three rounds until a round finds nothing important.
 
 ## 10. Finish
-Silkscreen labels (`labels.py plan`, look, `apply`), test points for every rail and bus, board name and revision, polarity and warnings where a hand could do damage. Then `epcb.py gerber`, `gerber_check.py`, `fab.py all`, `docs/bringup.md`, `HANDOFF.md`.
+Silkscreen: first the free texts (`labels.py texts texts.json`), then the designators (`labels.py plan`, look, `apply --hide`), test points for every rail and bus, board name and revision, polarity and warnings where a hand could do damage. Then `epcb.py gerber`, `gerber_check.py`, `fab.py all`, `docs/bringup.md`, `HANDOFF.md`.
 
 ## 11. Report
 Short, in the owner's language, with pictures. What works on paper, the limits in plain numbers ("3 A continuous with a small fan, 1.5 A in a closed case"), what is not proven, what the owner has to do next. Ordering and paying is the owner's step.
@@ -58,5 +58,5 @@ Short, in the owner's language, with pictures. What works on paper, the limits i
 ## Working rhythm
 - Save in EasyEDA and in git at the end of each step. A session can end at any time.
 - Say in one sentence what you are doing when a step takes long.
-- Run offline checks in parallel, EasyEDA calls one after another.
+- Run offline checks in parallel, EasyEDA calls one after another. Typical times: `setup` 15 s, `push` 1 min, `photo` 20 to 60 s per side, `gerber` 15 s, `look.py make` 1 to 3 min, `audit.py` 40 to 90 s. Start the long ones in the background if your shell has a time limit.
 - When the owner sends a picture or a doubt, take it seriously first and look at the place. On the board this skill comes from, the owner found real faults that all the scripts had missed.

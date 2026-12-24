@@ -1,10 +1,14 @@
 """Designators on the silkscreen: readable, next to their own part, not on pads, parts, holes or each other. Do this LAST, after the layout is finished.
 Only the label texts move. Outlines of footprints are never touched.
 
+  labels.py texts texts.json board name, polarity, names of test pads: [["text", x, y, height, rotation, "top"], ...]  front-view mm, centre of the text, height 0.7 or more.
+                             Replaces the texts of the last call, leaves all others alone. Do it before `plan`: the labels keep away from these texts
   labels.py check            list every bad label
   labels.py plan             work out a place for every label (integer optimisation) -> build/labels_plan.json and a picture build/labels.png
-  labels.py apply            move the labels on the board (the old places are kept in build/labels_before.json), then check again
-  labels.py restore          put them back"""
+  labels.py apply [--hide]   move the labels on the board (the old places are kept in build/labels_before.json), then check again; --hide = make the labels
+                             without room invisible instead of leaving them on pads (name them in the handoff)
+  labels.py hide R19 C5      make single labels invisible, when the picture shows that they cannot be read
+  labels.py restore          put them back to the places before the FIRST apply"""
 import json, math, os, sys
 from collections import defaultdict
 import numpy as np
@@ -36,6 +40,10 @@ def check(L, B, body, side):
         if not shape.contains(q): bad[d].append('over the edge or a cut-out')
         if side.get(d) != s: bad[d].append('on the other side of the board')
         if l['h'] < .69: bad[d].append('only %.2f mm high' % l['h'])
+        v = [r for r in B.d['via'] if q.distance(Point(r[2], r[3])) < .05]
+        if v: bad[d].append('a via hole at (%.1f, %.1f) cuts its letters' % (v[0][2], v[0][3]))
+        c = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) * 2; near = min((gap(c, r), e) for e, r in body.items() if side[e] == s)
+        if d in body and near[1] != d and near[0] < gap(c, body[d]) - .2: bad[d].append('reads like the label of ' + near[1])
         if d in body and gap(b, body[d]) > 2.5: bad[d].append('%.1f mm away from its part' % gap(b, body[d]))
     print('labels %d, hidden %d %s, with a problem %d' % (len(lab), len(hid), hid[:20] if hid else '', len(bad))); [print('  %-6s %s' % (d, '; '.join(v))) for d, v in sorted(bad.items())[:80]]; return len(bad)
 
@@ -70,7 +78,8 @@ def plan(L, B, body, side):
                             for i in range(-k, k + 1):
                                 f = i * .3; x, y = {'N': (cx + f, b[1] - g - v / 2), 'S': (cx + f, b[3] + g + v / 2), 'E': (b[2] + g + u / 2, cy + f), 'W': (b[0] - g - u / 2, cy + f)}[o]; r = (x - u / 2, y - v / 2, x + u / 2, y + v / 2)
                                 if r[0] < x0 or r[1] < y0 or r[2] > x1 or r[3] > y1 or S(ih, r): continue
-                                c = 2.2 * g + .6 * abs(f) + {1.0: 0, .8: .9, .7: 2.2}[h] + (.5 if rot else 0) + .3 * min(4, S(iv, r) / 4); own = gap((x, y, x, y), b); oth = min([gap((x, y, x, y), q) for q in near] + [9])
+                                c = 2.2 * g + .6 * abs(f) + {1.0: 0, .8: .9, .7: 2.2}[h] + (.5 if rot else 0) + 1.5 * min(4, S(iv, r) / 4); own = gap((x, y, x, y), b); oth = min([gap((x, y, x, y), q) for q in near] + [9])
+                                if oth < own - .2: continue                             # clearly nearer to another part: worse than no label
                                 if oth < own + .15: c += 3 + 4 * (own + .15 - oth)          # a reader would take it for the neighbour's label
                                 K.append((c, n, round(x, 3), round(y, 3), rot, h, r))
             C += sorted(K)[:60]
@@ -100,15 +109,32 @@ def plan(L, B, body, side):
     f.savefig(pcblib.path('build', 'labels.png'), dpi=130); print(pcblib.path('build', 'labels.png'), 'look at it before `labels.py apply`')
 
 
+def texts(file):
+    import epcb
+    T = [(list(q) + [1.0, 0, 'top'][len(q) - 3:])[:6] for q in json.load(open(file, encoding='utf-8'))]; f = pcblib.path('build', 'texts_ids.json'); old = json.load(open(f)) if os.path.exists(f) else []
+    epcb.js('open_pcb'); o = epcb.js('texts', {'remove': old, 'add': T}, 300); json.dump([q[0] for q in o['out']], open(f, 'w')); B = pcblib.Board(); shape = B.outline.difference(B.cuts).buffer(-.2); n = len(o['bad'])
+    for i, (id, t, side, b) in enumerate(o['out']):
+        s = 1 if side == 'top' else 2; q = box(*b); on = [p[0] + '.' + p[1] if p[0] else str(p[2]) for p in B.pads if s in B.layers_of(p[3]) and p[4].distance(q) < .05]; hit = [v[1] for v in o['out'][i + 1:] if v[2] == side and box(*v[3]).intersects(q)]
+        via = [(r[2], r[3]) for r in B.d['via'] if q.distance(Point(r[2], r[3])) < .05]
+        if via: print('  note: "%s" lies over the via hole at (%.1f, %.1f)' % (t, *via[0]))
+        if on or hit or not shape.contains(q): n += 1; print('  "%s" %s%s%s' % (t, 'on pad %s ' % on if on else '', 'on text %s ' % hit if hit else '', '' if shape.contains(q) else 'over the edge or a cut-out'))
+    print('%d texts written, %d old ones removed, %d with a problem %s' % (len(o['out']), o['removed'], n, o['bad'] or '')); return n
+
+
 def main(a):
     if not a or a[0] in ('-h', '--help'): return print(__doc__)
+    if a[0] in ('texts', 'hide', 'apply', 'restore'): import look; look.forget('photo_')            # the photos show the old silkscreen
+    if a[0] == 'texts': return texts(a[1])
     epcb, L, B, body, side = load(); old = pcblib.path('build', 'labels_before.json')
     if a[0] == 'check': return check(L, B, body, side)
     if a[0] == 'plan': return plan(L, B, body, side)
+    if a[0] == 'hide': print(epcb.js('labels', {'restore': [{**l, 'vis': False} for l in L['label'] if l['des'] in a[1:]]}, 300)); return check(epcb.js('labels', {}, 300), B, body, side)
     if a[0] == 'apply':
         P = json.load(open(pcblib.path('build', 'labels_plan.json')))
         if not os.path.exists(old): json.dump(L['label'], open(old, 'w'))
-        print(epcb.js('labels', {'set': [[i, v[1], v[2], v[3], v[4]] for i, v in P.items()]}, 600)); return check(epcb.js('labels', {}, 300), B, body, side)
+        print(epcb.js('labels', {'set': [[i, v[1], v[2], v[3], v[4]] for i, v in P.items()]}, 600)); none = [l for l in L['label'] if l['id'] not in P and l['vis']]
+        if none and '--hide' in a: epcb.js('labels', {'restore': [{**l, 'vis': False} for l in none]}, 300); print('hidden, because there is no room beside the part:', [l['des'] for l in none])
+        return check(epcb.js('labels', {}, 300), B, body, side)
     if a[0] == 'restore': print(epcb.js('labels', {'restore': json.load(open(old))}, 600)); os.remove(old); return 0
 
 

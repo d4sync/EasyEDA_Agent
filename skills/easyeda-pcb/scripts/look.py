@@ -1,5 +1,5 @@
 """Which real pictures of this board still have to be opened and judged? Checks prove rules, only a look shows whether the layout is good.
-Every topic counts: schematic, placement, routing on every layer, current, heat, mechanical fit.
+Every topic counts: schematic, placement, routing on every layer, current, heat, behaviour over time, mechanical fit.
 
   look.py                       what is still open: no picture yet / the board has changed there since / nobody wrote down what they saw
   look.py make                  take the missing and outdated pictures (EasyEDA pictures, heat and current drawings, fit pictures)
@@ -25,18 +25,28 @@ def state(B, box=None, layer=None):
     return hashlib.sha1(json.dumps(sorted(map(str, out))).encode()).hexdigest()[:10]
 
 
+def sig(*files):
+    """fingerprint of input files: other numbers in sim.json or fit.json make a new picture necessary"""
+    t = b''.join(open(os.path.join(pcblib.root(), f), 'rb').read().replace(b'\r', b'') for f in files if os.path.exists(os.path.join(pcblib.root(), f))); return '-' + hashlib.sha1(t).hexdigest()[:6]
+
+
 def index(): f = pcblib.path('build', 'pictures.json'); return json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}
 
 
-def remember(file, box=None, layer=None):
+def forget(start):
+    """pictures that no longer show the truth, for example photos after the silkscreen was changed"""
+    I = index(); J = {k: v for k, v in I.items() if not k.startswith(start)}; json.dump(J, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
+
+
+def remember(file, box=None, layer=None, *files):
     """called by every tool that makes a picture of the board"""
-    try: I = index(); I[os.path.basename(file)] = [state(pcblib.Board(), box, layer), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
+    try: I = index(); I[os.path.basename(file)] = [state(pcblib.Board(), box, layer) + (sig(*files) if files else ''), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
     except Exception as e: print('note: the picture was not registered (%s)' % e, file=sys.stderr)
 
 
 def tasks():
     """[(topic, picture path below build/, state now, how to make it)]"""
-    B = pcblib.Board(); R = pcblib.root(); here = lambda *p: os.path.exists(os.path.join(R, *p)); x0, y0, x1, y1 = B.outline.bounds; T = []; whole = state(B); num = lambda v: float('%.1f' % v)
+    B = pcblib.Board(); R = pcblib.root(); here = lambda *p: os.path.exists(os.path.join(R, *p)); x0, y0, x1, y1 = B.outline.bounds; T = []; whole = state(B) + sig('sim.json'); num = lambda v: float('%.1f' % v)
     for f in sorted(glob.glob(os.path.join(R, 'build', 'sch', '*.png'))): T.append(('schematic', os.path.relpath(f, os.path.join(R, 'build')), hashlib.sha1(open(f, 'rb').read()).hexdigest()[:10], None))
     if not T: T.append(('schematic', os.path.join('sch', '(all pages).png'), '-', '`sch_build.py png <title of the page>`'))
     parts = hashlib.sha1(json.dumps(sorted(map(str, ([c[0], c[1], round(c[2], 2), round(c[3], 2), c[4]] for c in B.d['comp'])))).encode()).hexdigest()[:10]
@@ -49,10 +59,11 @@ def tasks():
     side = 'bottom' if sum(c[1] == 2 for c in B.d['comp']) * 2 > len(B.d['comp']) else 'top'; sim = json.load(open(os.path.join(R, 'sim.json'), encoding='utf-8')) if here('sim.json') else {}
     for k, d in (('flow', sim.get('flow') or {}), ('heat', (sim.get('heat') or {}).get('cases') or {})):
         for n in d: T.append(({'flow': 'current', 'heat': 'heat'}[k], os.path.join('sim', '%s_%s_%s.png' % (k, n, side)), whole, [k, n, side]))
+    for n in [*(sim.get('time') or {}), *(sim.get('charge') or {})]: T.append(('behaviour over time', os.path.join('sim', 'time_%s.png' % n), whole, ['time', n]))
     if not sim: T.append(('current and heat', os.path.join('sim', '(none).png'), '-', 'write sim.json (templates/sim.json), then `flow.py`, `heat.py`, `overlay.py`'))
-    if here('fit.json'):
-        for f in ('fit_parts.png', 'fit_map.png'): T.append(('mechanical fit', os.path.join('3d', f), parts, ['fit']))
-    else: T.append(('mechanical fit', os.path.join('3d', '(none).png'), '-', 'write fit.json: what lies above, below and beside this board? boxes are enough (mechanics.md)'))
+    fits = sorted(os.path.splitext(os.path.basename(f))[0] for f in glob.glob(os.path.join(R, 'fit*.json')))                    # one file per side of the board
+    for c in fits: T += [('mechanical fit', os.path.join('3d', c + f), parts + sig(c + '.json'), ['fit', c]) for f in ('_parts.png', '_map.png')]
+    if not fits: T.append(('mechanical fit', os.path.join('3d', '(none).png'), '-', 'write fit.json: what lies above, below and beside this board? boxes are enough (mechanics.md)'))
     return T
 
 
@@ -77,9 +88,9 @@ def parts_state():
     B = pcblib.Board(); return hashlib.sha1(json.dumps(sorted(map(str, ([c[0], c[1], round(c[2], 2), round(c[3], 2), c[4]] for c in B.d['comp'])))).encode()).hexdigest()[:10]
 
 
-def remember_parts(file):
+def remember_parts(file, *files):
     """for pictures in which only the places of the parts matter"""
-    try: I = index(); I[os.path.basename(file) + '#parts'] = [parts_state(), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
+    try: I = index(); I[os.path.basename(file) + '#parts'] = [parts_state() + (sig(*files) if files else ''), time.strftime('%Y-%m-%d %H:%M')]; json.dump(I, open(pcblib.path('build', 'pictures.json'), 'w', encoding='utf-8'), indent=0)
     except Exception as e: print('note: the picture was not registered (%s)' % e, file=sys.stderr)
 
 
@@ -98,13 +109,18 @@ def make():
         b = [tuple(map(float, q[2][2:])) for q in todo if q[2][:2] == ['shot', l] and len(q[2]) > 2]
         if len(b) in (1, 2) and not any(q[2] == ['shot', l] for q in todo): [epcb.shot([l] + ['%g' % v for v in t]) for t in b]
         else: epcb.shot([l], b)
-    if any(q[2] == ['fit'] for q in todo): run('epcb.py', 'step'); fit = subprocess.Popen(cmd('fit3d.py'), cwd=pcblib.root())
-    else: fit = None
+    for q in todo:
+        if q[2][0] == 'time': run('transient.py', q[2][1])
+    fit = list(dict.fromkeys(q[2][1] for q in todo if q[2][0] == 'fit'))
+    if fit: run('epcb.py', 'step')
+    for c in fit: run('fit3d.py', '-c', c + '.json')
     if calc:
-        bad = calc.wait()
-        if not bad and any(q[0] == 'heat' for q in sim): bad = run('heat.py')
-        [run('overlay.py', *q) for q in sim] if not bad else print('the calculation stopped, no current and heat pictures')
-    if fit: fit.wait()
+        t0 = os.path.getmtime(pcblib.path('build', 'gerber')) - 1; calc.wait()                     # exit code 1 can also mean "over the limit", and then the picture matters most
+        if any(q[0] == 'heat' for q in sim): run('heat.py')
+        for q in sim:
+            f = pcblib.path('build', 'sim', '%s_%s.npz' % (q[0], q[1]))
+            if os.path.exists(f) and os.path.getmtime(f) > t0: run('overlay.py', *q)
+            else: print('%s %s: the calculation gave no result, no picture' % (q[0], q[1]))
 
 
 def note(a):

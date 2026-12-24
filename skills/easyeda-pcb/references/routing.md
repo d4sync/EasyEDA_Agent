@@ -26,7 +26,7 @@ def build():
     b.vgrid('VSYS', 20, 40, 3, 4, 0.9)                                    # via array
     b.F('VSYS', 'L1', [(18, 38), (24, 38), (24, 45), (18, 45)])            # solid area, does not avoid other nets
     b.Pour('GND', 'L2', [(0, 0), (40, 0), (40, 30), (0, 30)], prio=1)      # avoids other nets
-    b.TP('SDA', 30, 12)                                                 # test pad
+    b.TP('SDA', 30, 12)                                                 # test pad; on the bottom unless you name the layer: b.TP('SDA', 30, 12, 1.0, 'L1')
     return b
 ```
 
@@ -36,7 +36,7 @@ Order: power loops → pairs → fast buses → clocks → audio, sensors → sl
 
 ## What good copper looks like
 - **Return path.** Every fast track has unbroken ground right below it. Where it changes layers a ground via stands beside it, within 1.5 mm. Nothing fast crosses a slot or a gap.
-- **Pairs.** Both lines together, same layer, same vias, at most 0.15 mm difference. The bump that corrects the length sits where the difference arises. Join the doubled USB-C pads right at the connector.
+- **Pairs.** Both lines together, same layer, same vias, at most 0.15 mm difference. The bump that corrects the length sits where the difference arises. Join the doubled USB-C pads right at the connector. The length that `rt.py check` prints is all copper of the net, the short link between doubled USB-C pads included, so it is longer than the path of the signal.
 - **Clocks and switch nodes.** Three widths away from everything else. Switch node: short and wide, no larger than the current needs, because its area radiates.
 - **Power.** Areas, not tracks. Current spreads from a pad in a fan, so the area must be wide right at the pad. Several vias where power changes layers, placed across the current, not in a line behind each other. Start at the real connector pin: a wide area behind a single via is a single via.
 - **Do not punch power areas.** A signal or ground via in the middle of a supply area makes the current squeeze around it. Move the via to the other side of the capacitor.

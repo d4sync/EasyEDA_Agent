@@ -11,6 +11,14 @@ Judge:
 - Dense spots (above about 10 A per mm of width) beside a pad are normal when they are shorter than the pad. In the middle of an area they mean a bottleneck. Look at the picture: `epcb.py photo top`, `overlay.py flow full_load top`.
 - Current does not share equally between vias. The first row takes most.
 
+## Behaviour over time: `transient.py`
+`flow.py` and `heat.py` know only the steady state. Many boards fail in the first millisecond or after half an hour. Always calculate three things ("time" and "charge" in `sim.json`):
+- **The largest load step from the weakest source**: radio burst, motor start, back light, with a nearly empty cell and the highest resistance of cell, plug, switch and regulator. Does the supply stay above the minimum of the chip? If not: bigger capacitor (helps for microseconds), lower resistance, a buck-boost, or a firmware rule that is written down.
+- **Hot plugging**: a cable (about 1 µH per metre) and a ceramic capacitor ring to nearly twice the voltage, 9 V from a 5 V plug. Compare with the absolute maximum of the first chip and with the clamp.
+- **Charging in the closed case** with the temperature stop: how long, how hot, does it pause for ever?
+
+Capacitance after the loss by DC voltage, not the printed value. Open the pictures.
+
 ## Heat: `heat.py`
 Losses per part come from you, so the result is as good as your reading of the datasheet:
 - Switching regulator: efficiency curve at your input voltage, output current and temperature. Loss = Pout · (1/η − 1), minus the coil's own part if you list the coil separately.

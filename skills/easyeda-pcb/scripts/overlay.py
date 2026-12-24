@@ -45,7 +45,8 @@ def main(a):
         px = lambda X: ((m['x1'] - X) if m['mirror'] else (X - m['x0'])) * m['px']
         for d, (tj, tb, w) in R.items():
             if d in here: b = box[d]; u = sorted((px(b[0]), px(b[2]))); s = T[int((b[1] - m['y0']) * m['px']):int((b[3] - m['y0']) * m['px']), int(u[0]):int(u[1])]; np.maximum(s, tj, out=s)
-        vals = [v[0] for d, v in R.items() if d in here] + [float(T.max())]; norm = Normalize(np.floor(float(z['air']) / 5) * 5, max(np.ceil(max(vals) / 10) * 10, float(z['air']) + 15)); C = plt.cm.inferno(norm(T))[..., :3]; J = np.clip(C * (.50 + .62 * lum)[..., None] + .1 * (lum[..., None] > .75), 0, 1); J[bg] = 1
+        # the scale starts at the coldest spot: a board that lies against a cooler cover can be colder than the air
+        vals = [v[0] for d, v in R.items() if d in here] + [float(T.max())]; low = min(float(z['air']), float(np.min(T[~bg]))); norm = Normalize(np.floor(low / 5) * 5, max(np.ceil(max(vals) / 10) * 10, low + 15)); C = plt.cm.inferno(norm(T))[..., :3]; J = np.clip(C * (.50 + .62 * lum)[..., None] + .1 * (lum[..., None] > .75), 0, 1); J[bg] = 1
         fg, ax = frame(J, m, win, '%s, seen from the %s: calculated, not measured (air %.0f °C)' % (name, side, float(z['air'])), plt.cm.inferno, norm, '°C (labels: inside the chip)'); used = []
         for d, (tj, tb, w) in sorted(R.items(), key=lambda q: -q[1][0]):
             if d not in here: continue
@@ -55,7 +56,7 @@ def main(a):
     else:
         l = 0 if side == 'top' else -1; J_ = z['J'][l].astype(float); hi = max(5., float(np.ceil(J_.max()))); lo = .02 if hi < 6 else .1; q = onto(J_, .1, float(z['X0']), float(z['Y0']), m, lum.shape); norm = LogNorm(lo, hi); C = plt.cm.inferno(norm(np.clip(q, lo * 1.001, hi)))[..., :3]; al = np.clip((np.log10(np.maximum(q, 1e-4)) - np.log10(lo * .6)) / .8, 0, 1)[..., None] * .93; J = lum[..., None] * np.array([.42, .46, .55]) * (1 - al) + C * al; J[bg] = 1
         frame(J, m, win, '%s, copper on the %s: direct current, calculated' % (name, side), plt.cm.inferno, norm, 'A per mm of copper width', [t for t in (.03, .1, .3, 1, 3, 10, 30) if lo <= t <= hi])
-    plt.savefig(out, dpi=110); import look; look.remember(out); print(out); print('NOW OPEN this picture and look at it before you decide anything (references/power-heat.md)')
+    plt.savefig(out, dpi=110); import look; look.remember(out, None, None, 'sim.json'); print(out); print('NOW OPEN this picture and look at it before you decide anything (references/power-heat.md)')
 
 
 if __name__ == '__main__': main(sys.argv[1:])

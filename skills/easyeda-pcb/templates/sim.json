@@ -3,6 +3,10 @@
    {"net": "VBUS", "amps": 1.0, "from": {"J1.A4B9": 1, "J1.B4A9": 1}, "to": {"U1.1": 1}},
    {"net": "3V3",  "amps": 0.8, "from": ["L1.2"], "to": {"U2.2": 0.8, "J3.1": 0.2}},
    {"net": "GND",  "amps": 1.0, "from": ["U2.1"], "to": ["J1.A1B12", "J1.B1A12"]}]},
+ "time": {
+  "load_step": {"end": 0.002, "source": {"VBUS": 5.0}, "try": {"VBUS": [5.0, 4.5]}, "caps": {"3V3": 15e-6}, "regulators": [{"in": "VBUS", "out": "3V3", "v": 3.3, "r": 0.1, "max": 2.0, "tau": 1e-5, "eff": 0.9}],
+                "loads": {"3V3": {"base": 0.1, "pulses": [[0.7, 0.0005, 0.0005, 0]]}}, "min": {"3V3": 3.0}},
+  "plug_in": {"end": 0.0001, "source": {"USB": 5.0}, "links": [["USB", "VBUS", 0.15, 1e-6]], "caps": {"VBUS": 10e-6}, "start": {"VBUS": 0}, "max": {"VBUS": 20}}},
  "heat": {
   "parts": {"U1": {"W": 0.40, "psi_jb": 25, "tc": 0.003, "max": 125}, "L1": {"W": 0.10, "psi_jb": 15, "tc": 0.0038, "max": 125}},
   "cases": {"bench": {"air": 25, "flow": "full_load"},

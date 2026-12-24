@@ -11,7 +11,7 @@ All sources are small text files, so they can be compared, backed up and rebuilt
 | `placement.json` | you | `[["U1", x, y, rotation, "top"], …]`, mm |
 | `routes/<block>.py`, `routes/ORDER` | you | the copper (`routing.md`) |
 | `docs/looked.md` | `look.py note` | what was seen in each picture, and for which state of the board |
-| `sim.json` | you | scenarios for current, losses and cases for heat (`power-heat.md`) |
+| `sim.json` | you | scenarios for current, losses and cases for heat, load steps and charging over time (`power-heat.md`) |
 | `fit.json` | you | the thing the board is mounted on (`mechanics.md`) |
 | `spec.md`, `HANDOFF.md`, `docs/` | you | for people and for the next session |
 | `build/board.json` | `epcb.py dump` | the live board as every offline tool sees it: dump again after each change made in EasyEDA |

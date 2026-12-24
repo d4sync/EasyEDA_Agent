@@ -186,6 +186,20 @@ class Copper:
 
     def nets(self): return sorted({p[2] for p in self.B.pads if p[2]})
 
+    def slanted(self):
+        """tracks and straight edges of copper areas that are not at a multiple of 45 degrees. The chamfer of a short jog is left alone"""
+        out = []
+        def look(kind, net, l, a, c, low):
+            d = math.dist(a, c); g = math.degrees(math.atan2(c[1] - a[1], c[0] - a[0])) % 45; g = min(g, 45 - g)
+            if d > low and d * math.sin(math.radians(g)) > .05: out.append('%.0f degrees off the 45-degree grid: %s %s %s (%.2f,%.2f)-(%.2f,%.2f)' % (g, kind, net, self.B.names.get(l, l), *a, *c))
+        for bn, it in self.items:
+            if it[0] == 'T': look('track', it[1], it[2], it[4], it[5], .1)
+            elif it[0] in ('P', 'F') and hasattr(it[4], 'exterior'):
+                q = list(it[4].exterior.coords)
+                for i, (a, c) in enumerate(zip(q, q[1:])):
+                    if math.dist(a, c) > .8: look('area', it[1], it[2], a, c, .8)
+        return out
+
     def corners(self):
         """track joints sharper than 90 degrees, and plain 90-degree corners away from pads and vias"""
         ends = defaultdict(list); out = []
@@ -254,10 +268,10 @@ def main(a):
         for n in sorted(scope):
             g = cu.groups(n)[0]
             if len(g) > 1: op += 1; print('OPEN %s: %s' % (n, ' | '.join(' '.join(t[0] for t in q[:6]) + (' +%d' % (len(q) - 6) if len(q) > 6 else '') for q in g[:8])))
-        c = cu.corners() if real else []
+        c = cu.corners() if real else []; sl = cu.slanted()
         for name, x, y, ok in cu.skew():
             if not ok: bad.append('pair %s: %.2f against %.2f mm, %.2f apart (limit %.2f)' % (name, x, y, abs(x - y), B.rules['pair_skew']))
-        print('\n'.join(bad + c[:20]) or 'spacing and pairs OK'); print('%d errors, %d nets checked, %d open%s' % (len(bad), len(scope), op, ', %d sharp corners' % len(c) if real else '')); return bool(bad or op)
+        print('\n'.join(bad + c[:20] + ['look: ' + s for s in sl[:12]]) or 'spacing and pairs OK'); print('%d errors, %d nets checked, %d open%s%s' % (len(bad), len(scope), op, ', %d sharp corners' % len(c) if real else '', ', %d lines off 45 degrees' % len(sl) if sl else '')); return bool(bad or op)
     if cmd == 'neck':
         w = float(a.pop(0)) if a and a[0].replace('.', '').isdigit() else B.rules['neck']; n = 0
         for net in a or cu.nets():

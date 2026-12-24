@@ -399,13 +399,14 @@ def netcheck():
 
 if __name__ == '__main__':
     a = sys.argv[1:]; c = a.pop(0) if a else ''
-    if c in ('', '-h', '--help'): print(__doc__)
+    if c in ('', '-h', '--help') or a[:1] in (['-h'], ['--help']): print(__doc__ if c in ('', '-h', '--help') else '\n'.join(l for l in __doc__.splitlines() if l.strip().split(' ')[0].split('/')[0] == c) or __doc__)
     elif c == 'init': init(*a[:1])
     elif c == 'open': open_file(a[0], a[1:])
     elif c == 'new': new(a[0], ' '.join(a[1:]))
     elif c == 'setup': setup(a[0] if a else 'setup.json')
     elif c == 'js': print(json.dumps(js(a[0], json.loads(open(a[1][1:], encoding='utf-8').read() if a[1][0] == '@' else a[1]) if len(a) > 1 else None), ensure_ascii=False, indent=1))
-    elif c == 'part': [print(' | '.join(str(x[k]) for k in ('lcsc', 'name', 'mpn', 'footprint', 'about'))) for x in js('part', {'q': ' '.join(a[1:])} if a[0] == '-s' else {'ids': a})]
+    elif c == 'part':
+        x = js('part', {'q': ' '.join(a[1:])} if a[0] == '-s' else {'ids': a}); print('\n'.join(' | '.join(str(y[k]) for k in ('lcsc', 'name', 'mpn', 'footprint', 'about')) for y in x) or 'nothing found' + ('' if a[0] == '-s' else ': without -s only LCSC numbers (C12345) are looked up; for words `epcb.py part -s <words>`'))
     elif c == 'pins': pins(a)
     elif c == 'compat': sys.exit(compat())
     elif c == 'api': api(a)

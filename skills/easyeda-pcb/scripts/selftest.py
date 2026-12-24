@@ -47,6 +47,8 @@ def main(a):
     test('EMC rules', good, ['emc_check.py', '--all'], r'', None)
     test('impedance', good, ['impedance.py', '--h'], r'', None)
     test('mechanical fit', good, ['fit3d.py'], r'fit_parts\.png', 0)
+    test('part heights', good, ['fit3d.py', 'heights'], r'above the top', 0)
+    test('load step and hot plugging', good, ['transient.py'], r'^0 outside a limit', 0)
     test('pictures to look at', good, ['look.py'], r'pictures looked at and judged', 1)
     P = os.path.join('build', 'board.json')
     def shift(j): l = next(r for r in j['line'] if r[1] == 'USB_DP' and abs(r[3] - r[5]) + abs(r[4] - r[6]) > 2); l[4] += .3; l[6] += .3
@@ -57,10 +59,13 @@ def main(a):
     def swap(j): next(p for p in j['pad'] if p[0] == 'R1' and p[2] == 'GND')[2] = 'VBUS'
     broken('a pad on the wrong net in the Gerbers', js(P, swap), ['gerber_check.py', '.'], r'VBUS')
     broken('a battery that is too high', js('fit.json', lambda j: j['other'][0]['boxes'][0].__setitem__(6, 7.5)), ['fit3d.py'], r'HITS')
+    broken('a part without a 3D model', js(P, lambda j: j['pad'].append(['J9', *j['pad'][0][1:]])), ['fit3d.py', 'heights'], r'NOT CHECKED, no 3D model: .*J9')
+    broken('a supply that dips', js('sim.json', lambda j: j['time']['load_step']['regulators'][0].__setitem__('max', .1)), ['transient.py', 'load_step'], r'OUTSIDE THE LIMIT')
+    test('finds: a slanted track', project(top, 'slanted', edit(os.path.join('routes', 'b01_usb.py'), lambda t: t.replace('(11.25, 10.9)', '(11.25, 11.6)'))), ['rt.py', 'check'], r'off the 45-degree grid', None)
     broken('a note without content', None, ['look.py', 'note', 'fit_map.png', 'ok'], r'1 refused')
     ok = 0; skip = 0
     def one(t):
-        name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out
+        name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out, re.M) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out
     with ThreadPoolExecutor(3) as ex: R = list(ex.map(one, T))
     c, out = run(good, 'flow.py'); R.append(('current and voltage drop', c == 0 and 'copper loss' in out, c, out)); c, out = run(good, 'heat.py'); m = re.findall(r'heat in ([\d.]+) W, out ([\d.]+) W', out); R.append(('temperature, heat in = heat out', c == 0 and bool(m) and all(abs(float(u) - float(v)) < .03 for u, v in m), c, out))
     for w in (['flow', 'full'], ['heat', 'bench']): c, out = run(good, 'overlay.py', *w, 'top'); R.append(('drawn on the real picture: ' + w[0], c == 0 and os.path.exists(os.path.join(good, 'build', 'sim', '%s_%s_top.png' % tuple(w))), c, out))

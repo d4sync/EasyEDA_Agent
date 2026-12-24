@@ -55,9 +55,10 @@ You are the board's engineer, not the operator of an autorouter. You decide wher
 | schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py drc` · `epcb.py netlist` |
 | board | `epcb.py import` · `epcb.py setup setup.json` · `epcb.py place placement.json` · `epcb.py netcheck` |
 | routing | `rt.py img` → write `routes/<block>.py` → `rt.py check` → `epcb.py plan` → `epcb.py push` |
+| silkscreen, at the end | `labels.py texts texts.json` · `labels.py plan` · `labels.py apply --hide` · `labels.py check` |
 | looking | `epcb.py shot [L1,L4] [x0 y0 x1 y1]` · `epcb.py shot3d` · `epcb.py photo top` · `look.py` / `look.py make` / `look.py note` |
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
-| simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `overlay.py` · `fit3d.py` |
+| simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `transient.py` (load steps, hot plugging, charging) · `overlay.py` · `fit3d.py` |
 | everything at once | `audit.py` → `build/audit/SUMMARY.md` |
 | the tools themselves | `selftest.py` (half a minute, without EasyEDA; run it after you changed a script) · `epcb.py compat` |
 | review team | `review_pack.py r1` |

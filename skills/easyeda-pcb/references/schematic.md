@@ -36,4 +36,5 @@ PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3
 - Everything depended on one microcontroller. If its firmware is missing, can the owner still charge, switch on, switch off? A board must be safe with an empty controller.
 - A crystal with load capacitors taken from another board. `calc.py xtal`.
 - Series resistors were left out of a wide fast bus. They cost nothing in the layout phase and save an EMC redesign.
+- Two parts placed so close that the wires of two nets touched. No DRC reported it, two red dots in the picture did. The page builder now names such places; open every page picture all the same.
 - Names on connectors and test pads did not follow a later net change. Check the printed texts at the end.

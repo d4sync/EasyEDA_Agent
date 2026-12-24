@@ -13,7 +13,7 @@ await rm(q => eda.sch_SourcePrimitiveWire.remove(q), 'wires'); await rm(q => eda
 const POWER = new Set(A.power), pinNets = {};
 const GROUND = new Set(A.ground);
 const created = { comps: [], wires: [], flags: [], texts: [] };
-const errs = [];
+const errs = [], seg = [];      // seg: every stub, to find two nets that touch because parts stand too close
 const norm = s => String(s).toUpperCase().replace(/[–—−]/g, '-').replace(/\s/g, '');
 
 // resolve parts
@@ -68,7 +68,7 @@ for (const p of P.parts) {
     const kx = pin.x + dx * Math.round(L * 0.04) * 10, ky = pin.y + dy * Math.round(L * 0.04) * 10;      // on the 0.1 inch grid, otherwise the DRC warns about every net name
     const w = await eda.sch_SourcePrimitiveWire.add({ ...ctx, line: useFlag ? [pin.x, pin.y, ex, ey] : [ex, ey, kx, ky, pin.x, pin.y], net: useFlag ? undefined : net });
     if (!w.ok) { errs.push(`${p.ref}.${pin.pinNumber} wire failed ${JSON.stringify(w.error)}`); continue; }
-    created.wires.push(w.value.primitiveId);
+    created.wires.push(w.value.primitiveId); seg.push([Math.min(pin.x, ex), Math.min(pin.y, ey), Math.max(pin.x, ex), Math.max(pin.y, ey), net, `${p.ref}.${pin.pinNumber}`]);
     if (useFlag) {
       const f = await eda.sch_SourcePrimitiveComponent.addNetFlag({ ...ctx, type: isG ? 'Ground' : 'Power', net, x: ex, y: ey, rotation: 0 });
       if (!f.ok) errs.push(`${p.ref}.${pin.pinNumber} flag failed ${JSON.stringify(f.error)}`); else created.flags.push(f.value.primitiveId);
@@ -76,6 +76,7 @@ for (const p of P.parts) {
   }
   for (const k of Object.keys(p.pins)) if (!usedKeys.has(k)) errs.push(`${p.ref}: key ${k} matched no pin`);
 }
+seg.forEach((a, i) => seg.slice(i + 1).forEach(b => { if (a[4] !== b[4] && a[0] <= b[2] && b[0] <= a[2] && a[1] <= b[3] && b[1] <= a[3]) errs.push(`${a[5]} (${a[4]}) and ${b[5]} (${b[4]}): the wires touch, move one of the parts`); }));
 for (const t of (P.texts || [])) {
   const r = await eda.sch_SourcePrimitiveText.add({ ...ctx, x: t.x, y: t.y, text: t.text });
   if (r.ok) created.texts.push(r.value.primitiveId); else errs.push('text failed ' + t.text);
