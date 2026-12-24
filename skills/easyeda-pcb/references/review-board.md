@@ -33,7 +33,7 @@ The drc step saves and reloads the PCB document. If the owner does not want that
 
 ## 4. What no script sees
 - The circuit: `schematic.md` "Check before you go on", every IC against its datasheet.
-- The look: `epcb.py shot` for every area of about 30 × 20 mm on every layer, with the questions of `routing.md`.
+- The look: `look.py make` takes real pictures of every area on every outer layer, the inner layers, both 3D sides, current, heat and mechanical fit. Open each one with the questions of `routing.md`, `power-heat.md` and `mechanics.md`, and keep what you saw with `look.py note`. On somebody else's board this list is also the proof for the owner that you really looked.
 - The use: what happens at power-up, with an empty battery, with a wrong plug, with no firmware, when a cable is pulled.
 
 ## 5. Report

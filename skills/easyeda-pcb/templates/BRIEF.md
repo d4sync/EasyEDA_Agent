@@ -9,8 +9,8 @@ Fast nets: << names, frequencies or edge times, where they go >>
 
 ## Files (folder @FOLDER@, read-only for you except w_<you>/ and your report <you>.md)
 - netlist.txt: every part (value, maker's part, LCSC number, position, pin=net) and every net.
-- img/<area>_<layer>.png: real EasyEDA pictures, front view, x right, y down, mm scale at the rim. Areas (x0,y0,x1,y1): @AREAS@. **LOOK at every area on every layer**; list in your report which pictures you opened. Coordinates alone hide most layout faults.
-- audit/*.txt: results of the automatic checks. sim/*: current and temperature, calculated on the real copper, drawn on the board.
+- img/<area>_<layer>.png: real EasyEDA pictures, front view, x right, y down, mm scale at the rim. Areas (x0,y0,x1,y1): @AREAS@. **OPEN every area on every layer** with your image tool, and write one line per picture into w_<you>/looked.md: file, what you see there, what follows from it. Coordinates alone hide most layout faults. A report without this list is sent back. If you cannot open pictures, say so at once and stop.
+- audit/*.txt: results of the automatic checks. sim/*.png: current and temperature, calculated on the real copper, drawn on the board. fit/*.png: this board over the thing it is mounted on. Open these too: judge heat, current and collisions from the pictures, then check the numbers.
 - gerber/, board.json: the copper itself. Programs in @SCRIPTS@ (each prints its usage with -h).
 - << datasheets, spec, bring-up document >>
 

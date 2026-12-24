@@ -19,8 +19,8 @@ def main(a):
         for l in L: shutil.move(pcblib.path('build', 'shots', '%s_%g_%g_%g_%g.png' % (l, *[float('%.2f' % v) for v in b])), os.path.join(R, 'img', '%s_%s.png' % (n, l)))
     for f in ('netlist.txt', 'board.json'):
         if os.path.exists(pcblib.path('build', f)): shutil.copy(pcblib.path('build', f), R)
-    for d, s in (('gerber', ('build', 'gerber', 'x')), ('audit', ('build', 'audit')), ('sim', ('build', 'sim'))):
-        if os.path.isdir(os.path.join(pcblib.root(), *s)): shutil.copytree(os.path.join(pcblib.root(), *s), os.path.join(R, d), ignore=shutil.ignore_patterns('*.npz'))
+    for d, s in (('gerber', ('build', 'gerber', 'x')), ('audit', ('build', 'audit')), ('sim', ('build', 'sim')), ('fit', ('build', '3d'))):
+        if os.path.isdir(os.path.join(pcblib.root(), *s)): shutil.copytree(os.path.join(pcblib.root(), *s), os.path.join(R, d), ignore=shutil.ignore_patterns('*.npz', '*.step'))
     T = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'templates'); fill = {'@NAME@': str(pcblib.config().get('name')), '@DATE@': time.strftime('%Y-%m-%d'), '@ROUND@': a[0], '@SIZE@': '%.0f x %.0f mm' % (x1 - x0, y1 - y0), '@LAYERS@': '%d layers' % len(L), '@PARTS@': str(len(B.d['comp'])), '@AREAS@': '; '.join('%s %.0f,%.0f,%.0f,%.0f' % t for t in A), '@FOLDER@': R.replace('\\', '/'), '@SCRIPTS@': os.path.dirname(os.path.abspath(__file__)).replace('\\', '/')}
     for f in ('BRIEF.md', 'DEBATE.md', 'DECISIONS.md'):
         t = open(os.path.join(T, f), encoding='utf-8').read()

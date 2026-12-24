@@ -144,7 +144,7 @@ def parts_map(cfg):
     q = R.transform([(E[0], E[2]), (E[1], E[2]), (E[0], E[3]), (E[1], E[3])]); a.set_xlim(q[:, 0].min(), q[:, 0].max()); a.set_ylim(q[:, 1].min(), q[:, 1].max()); a.set_aspect('equal'); a.axis('off'); P = [p for p in json.loads(str(z['parts'])) if p[0] not in cfg.get('ignore', []) and p[1] < 90]; m = min(P, key=lambda p: p[1]) if P else None
     a.set_title(cfg.get('title') or 'Parts of this board over the other model, seen from above' + ('' if not m else '\nsmallest clearance %.2f mm at %s, calculated from the 3D models' % (m[1], m[0])), loc='left', fontsize=14, weight='bold')
     L = [Line2D([], [], marker='s', ls='', ms=11, color=C[k], label=n) for k, n in (('hit', 'hits'), ('near', 'closer than %.2f mm' % want), ('mark', 'highlighted'), ('ok', 'free')) if k in seen] + [Line2D([], [], color='#111111', label='edge of this board')]; a.legend(handles=L, loc='upper center', bbox_to_anchor=(.5, 0), ncol=5, frameon=False, fontsize=12)
-    f = pcblib.path('build', '3d', 'fit_parts.png'); fig.savefig(f, bbox_inches='tight'); plt.close(fig); print(f); print('NOW OPEN fit_parts.png AND LOOK AT IT before you decide anything: which parts stand over something high, which free area could take them, what about cables, screws and fingers? (references/mechanics.md)'); return 0
+    f = pcblib.path('build', '3d', 'fit_parts.png'); fig.savefig(f, bbox_inches='tight'); plt.close(fig); import look; look.remember_parts(f); look.remember_parts('fit_map.png'); print(f); print('NOW OPEN fit_parts.png AND LOOK AT IT before you decide anything: which parts stand over something high, which free area could take them, what about cables, screws and fingers? (references/mechanics.md)'); return 0
 
 
 def pic(cfg):

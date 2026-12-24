@@ -260,9 +260,18 @@ def layer_images(n, views, ratio):
 CANVAS = []                                                              # pixel size of the drawing area, asked once per run
 
 
-def shot(a):
+def mm_scale(J, x0, y0, x1, y1, px):
+    from PIL import ImageDraw
+    q = ImageDraw.Draw(J); step = 1 if x1 - x0 <= 32 else 5
+    for x in range(math.ceil(x0), int(x1) + 1):
+        if x % step == 0: q.line([((x - x0) * px, 0), ((x - x0) * px, 9)], fill='white'); q.text(((x - x0) * px + 2, 8), str(x), fill='yellow')
+    for y in range(math.ceil(y0), int(y1) + 1):
+        if y % step == 0: q.line([(0, (y - y0) * px), (9, (y - y0) * px)], fill='white'); q.text((11, (y - y0) * px - 5), str(y), fill='yellow')
+
+
+def shot(a, tiles=()):
     """whole board, or an exact region with a mm scale; seen from the front, so text on the bottom side is mirrored"""
-    import pcblib; from PIL import Image, ImageDraw
+    import look, pcblib; from PIL import Image
     B = pcblib.Board(); L = a.pop(0).split(',') if a and a[0][0] == 'L' else [B.names[2], B.names[1]]; d = os.path.dirname(pcblib.path('build', 'shots', 'x')); box = tuple(map(float, a[:4])) if len(a) >= 4 else None; js('open_pcb')
     x0, y0, x1, y1 = box or B.outline.buffer(1).bounds; ratio = 20 if box and (x1 - x0) * (y1 - y0) <= 700 else 10; px = ratio / 10 / .0254; cx, cy = 20, 18              # the rulers of the canvas cover the first pixels
     for n in L:
@@ -270,13 +279,11 @@ def shot(a):
         w, h = CANVAS; tw, th = (w - 2 * cx) / px, (h - 2 * cy) / px; nx, ny = max(1, math.ceil((x1 - x0) / tw)), max(1, math.ceil((y1 - y0) / th)); V = [(x0 + tw * (i + .5), y0 + th * (j + .5)) for i in range(nx) for j in range(ny)]
         J = Image.new('RGB', (round((x1 - x0) * px), round((y1 - y0) * px))); I = layer_images(n, V, ratio)
         for (x, y), t in zip(V, I): hw, hh = tw * px / 2, th * px / 2; J.paste(t.crop((round(w / 2 - hw), round(h / 2 - hh), round(w / 2 + hw), round(h / 2 + hh))), (round((x - x0) * px - hw), round((y - y0) * px - hh)))
-        q = ImageDraw.Draw(J); step = 1 if x1 - x0 <= 30 else 5
-        for x in range(math.ceil(x0), int(x1) + 1):
-            if x % step == 0: q.line([((x - x0) * px, 0), ((x - x0) * px, 9)], fill='white'); q.text(((x - x0) * px + 2, 8), str(x), fill='yellow')
-        for y in range(math.ceil(y0), int(y1) + 1):
-            if y % step == 0: q.line([(0, (y - y0) * px), (9, (y - y0) * px)], fill='white'); q.text((11, (y - y0) * px - 5), str(y), fill='yellow')
-        if box: f = os.path.join(d, '%s_%g_%g_%g_%g.png' % (n, *box)); J.save(f); print(f, J.size); continue
-        T = 1400; cols, rows = max(1, math.ceil(J.width / T)), max(1, math.ceil(J.height / T)); J.save(os.path.join(d, n + '_full.png')); print(os.path.join(d, n + '_full.png'), J.size)
+        for b in tiles:                                                  # pieces of the whole picture, each with its own scale
+            f = os.path.join(d, '%s_%g_%g_%g_%g.png' % (n, *b)); t = J.crop([round(v * px) for v in (b[0] - x0, b[1] - y0, b[2] - x0, b[3] - y0)]); mm_scale(t, *b, px); t.save(f); look.remember(f, b, n)
+        mm_scale(J, x0, y0, x1, y1, px)
+        if box: f = os.path.join(d, '%s_%g_%g_%g_%g.png' % (n, *box)); J.save(f); look.remember(f, box, n); print(f, J.size, '<- open it and look'); continue
+        T = 1400; cols, rows = max(1, math.ceil(J.width / T)), max(1, math.ceil(J.height / T)); J.save(os.path.join(d, n + '_full.png')); look.remember(n + '_full.png', None, n); print(os.path.join(d, n + '_full.png'), J.size)
         if cols * rows > 1:                                              # pieces that can be read without shrinking
             for c in range(cols):
                 for r in range(rows): f = os.path.join(d, '%s_c%d_r%d.png' % (n, c, r)); J.crop((c * J.width // cols, r * J.height // rows, (c + 1) * J.width // cols, (r + 1) * J.height // rows)).save(f); print('  ', f, 'x %.0f-%.0f y %.0f-%.0f mm' % (x0 + c * J.width / cols / px, x0 + (c + 1) * J.width / cols / px, y0 + r * J.height / rows / px, y0 + (r + 1) * J.height / rows / px))
@@ -312,7 +319,7 @@ def photo(side, px=20):
     O = Image.new('RGB', (round((x1 - x0 + 2) * px), round((y1 - y0 + 2) * px)), 'white')
     for (x, y), im in zip(P, I):
         w, h = round(W * px / s), round(H * px / s); q = im.resize((w, h), Image.LANCZOS); ox = (x - x0 + 1) if m > 0 else (x1 + 1 - x); O.paste(q, (round(ox * px - w / 2), round((y - y0 + 1) * px - h / 2)))
-    f = pcblib.path('build', 'shots', 'photo_%s.png' % side); O.save(f); json.dump({'px': px, 'x0': x0 - 1, 'y0': y0 - 1, 'x1': x1 + 1, 'y1': y1 + 1, 'mirror': m < 0}, open(f[:-4] + '.json', 'w')); print(f, O.size, '%d views, %.2f px/mm' % (len(P), s))
+    f = pcblib.path('build', 'shots', 'photo_%s.png' % side); O.save(f); json.dump({'px': px, 'x0': x0 - 1, 'y0': y0 - 1, 'x1': x1 + 1, 'y1': y1 + 1, 'mirror': m < 0}, open(f[:-4] + '.json', 'w')); import look; look.remember_parts(f); print(f, O.size, '%d views, %.2f px/mm' % (len(P), s))
 
 
 def step(out=None):

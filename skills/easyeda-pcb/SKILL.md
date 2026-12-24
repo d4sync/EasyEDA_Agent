@@ -55,7 +55,7 @@ You are the board's engineer, not the operator of an autorouter. You decide wher
 | schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py drc` · `epcb.py netlist` |
 | board | `epcb.py import` · `epcb.py setup setup.json` · `epcb.py place placement.json` · `epcb.py netcheck` |
 | routing | `rt.py img` → write `routes/<block>.py` → `rt.py check` → `epcb.py plan` → `epcb.py push` |
-| looking | `epcb.py shot [L1,L4] [x0 y0 x1 y1]` · `epcb.py shot3d` · `epcb.py photo top` |
+| looking | `epcb.py shot [L1,L4] [x0 y0 x1 y1]` · `epcb.py shot3d` · `epcb.py photo top` · `look.py` / `look.py make` / `look.py note` |
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
 | simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `overlay.py` · `fit3d.py` |
 | everything at once | `audit.py` → `build/audit/SUMMARY.md` |
@@ -79,7 +79,7 @@ A layout can pass every rule and still be poor. Coordinates hide that, pictures 
 
 ## Rules that do not bend
 
-- **Decide from pictures you have opened yourself.** Every tool that writes a picture (`shot`, `photo`, `img`, `fit3d.py`, `overlay.py`, schematic pages, datasheet pages) writes it for you, not only for the owner. Open it, say in a sentence what you see and what follows from it, change something, open the next one. A path in a report is not a look. If you cannot open pictures, say so to the owner instead of pretending.
+- **Decide from pictures you have opened yourself.** Every tool that writes a picture (`shot`, `photo`, `img`, `fit3d.py`, `overlay.py`, schematic pages, datasheet pages) writes it for you, not only for the owner. This holds for every topic (schematic, placement, routing, current, heat, mechanical fit) and for every agent, reviewers and helpers included. Open it, say in a sentence what you see and what follows from it, change something, open the next one. `look.py` lists the pictures that still have to be opened, `look.py make` takes them, `look.py note` keeps what you saw; after a change of the board the pictures of that place count as unseen again. A path in a report is not a look, and a note about a picture you did not open is a lie to the owner. If you cannot open pictures, say so to the owner instead of pretending.
 - **No autorouter of any kind**, neither EasyEDA's nor self-written path finding. It does not know what a track is for.
 - **45-degree corners.** On 4 layers use SIG-GND-GND-SIG: inner layers are whole ground planes, no tracks.
 - **Never loosen a design rule to make an error disappear.** Fix the copper. If a rule cannot be met, say so and explain.
@@ -94,7 +94,7 @@ A layout can pass every rule and still be poor. Coordinates hide that, pictures 
 ## Done means
 
 - DRC 0/0, `audit.py` read line by line, every "look" either fixed or explained.
-- Every area looked at on every layer in real pictures.
+- `look.py` says that every picture was looked at and judged in the present state of the board.
 - Every power path simulated with its return path, no via over its limit, one broken via survivable. Heat calculated for the worst case the owner will really use.
 - Every part checked against its datasheet, in stock, and rated for the highest voltage of its rail with margin.
 - Gerber files, BOM, positions, assembly drawing, `HANDOFF.md` and a bring-up document that starts with a current-limited supply.

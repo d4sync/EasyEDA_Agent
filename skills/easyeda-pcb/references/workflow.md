@@ -39,10 +39,12 @@ The part of the job that decides the quality. `routing.md` has the method. Conne
 ## 7. Routing
 Block by block: power loops, pairs, fast buses, clocks, audio and sensors, the slow rest, ground vias, planes, stitching. Push and save after every block. Back up the route files before a large change.
 
-*Gate:* DRC 0/0, 0 necks, pairs matched.
+*Gate:* DRC 0/0, 0 necks, pairs matched, `look.py` without an open routing picture.
 
 ## 8. Simulate and check
-`audit.py`, then `sim.json` with the real scenarios (normal, worst, charging, closed case). Look at `overlay.py` pictures. Fix, repeat.
+`audit.py`, then `sim.json` with the real scenarios (normal, worst, charging, closed case). Open the `overlay.py` and `fit3d.py` pictures and decide from them. Fix, repeat.
+
+*Gate:* `look.py`: every picture opened and judged since the last change of the board.
 
 ## 9. Review
 At least one honest review by yourself with fresh eyes, starting from the net list and the pictures, not from your memory. When the owner wants a serious product: a review team (`review-team.md`), usually two or three rounds until a round finds nothing important.

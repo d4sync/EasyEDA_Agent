@@ -12,7 +12,7 @@ These habits come from a long project with a demanding owner. Use them as the de
 - Like the mainboard of a good laptop: calm, regular, dense where useful, nothing accidental.
 - **Manual routing only.** "You are the only one who knows what you are doing, because you can take a picture and judge it yourself." Autorouters are not appreciated, not even self-written ones.
 - 45-degree corners. No tracks on inner ground planes. Pairs matched. Copper areas drawn by hand where they are needed. Thermal vias, stitching, fences and via arrays placed with a reason.
-- Look at real pictures, not only at coordinates. Show pictures: the layout, the 3D view, heat and current drawn on the real board, the board mounted on the thing it belongs to.
+- Look at real pictures, not only at coordinates: "heat, collisions, routing, everything: all agents must look at the real pictures" and decide from them (`look.py`). Show pictures: the layout, the 3D view, heat and current drawn on the real board, the board mounted on the thing it belongs to.
 - Compact and thin, but easy to use: connectors reachable, common plugs, safe with wrong handling.
 - Parts with plenty of stock. No options that cost extra. The cheap standard process.
 - Test points for every rail and bus. A document that tells them how to switch the board on for the first time without burning it.

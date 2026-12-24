@@ -8,10 +8,10 @@ Use it when the owner asks for it, for a board that will be sold, or when power 
 3. Three to five reviewers. Each reviews the **whole board** but comes from another trade, for example: laptop mainboard layout, power electronics, EMC laboratory, mixed signal and audio, failure analysis and field returns. For a large board a first round by blocks is useful, but the round over the whole board finds the faults between the blocks.
 
 ## Stage A: alone
-Start all of them at once, with the same brief and one sentence about their background. They work blind, without seeing each other's files. They only read; you are the only one who touches EasyEDA. They must open the pictures and list which ones they opened.
+Start all of them at once, with the same brief and one sentence about their background. They work blind, without seeing each other's files. They only read; you are the only one who touches EasyEDA. They must open the pictures themselves (every area on every layer, heat, current, mechanical fit) and write one line per picture into `w_<name>/looked.md`: what they saw, not only the file name. **Send a report back when that list is missing or generic**: findings from coordinates alone were the worst ones, and faults that a glance would show were overlooked.
 
 ## Between the stages: your work
-Merge doubles. **Recalculate every number that decides something**, look at every place yourself. Drop what is wrong and say why. Typical errors of reviewers: positions estimated instead of read, a datasheet of a similar part, a limit that belongs to another package, worst cases added up that exclude each other, a fix that is not possible because something is already there.
+Merge doubles. **Recalculate every number that decides something**, open the picture of every place yourself. Drop what is wrong and say why. Typical errors of reviewers: positions estimated instead of read, a datasheet of a similar part, a limit that belongs to another package, worst cases added up that exclude each other, a fix that is not possible because something is already there.
 
 ## Stage B: the fight
 Fill in `DEBATE.md`: the findings on the table, competing cures side by side, and for each reviewer a special target, best a claim that hurts their own idea. They answer AGREE, AGREE WITH CHANGE or REJECT, each time with their own evidence. Wake the same reviewers up again if you can, they still know the board.
