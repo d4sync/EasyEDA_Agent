@@ -243,7 +243,7 @@ def main(a):
     if cmd == 'img': layers = a[5].split(',') if len(a) > 5 else [B.names[1], B.names[2]]; render(cu, a[0], tuple(map(float, a[1:5])), layers, a[6] if len(a) > 6 else None); return print(a[0])
     if cmd == 'stitch':
         net, pitch = B.rules['plane_net'], float(a[0]) if a else 4.0; h, d = B.rules['via']['sig']; R = B.rules
-        no = unary_union([s[1].buffer(d / 2 + max(R['clearance'], .2)) for S in cu.L.values() for s in S if s[0] != net and s[2] != 'pour'] + [s[1].buffer(h / 2 + .1) for S in cu.L.values() for s in S if s[2] == 'pad'] + [Point(x, y).buffer(r + h / 2 + R['hole_hole']) for x, y, r, *_ in B.holes] + [Point(v[1], v[2]).buffer(v[3] + h / 2 + R['hole_hole']) for v in cu.vias] + [B.cuts.buffer(R['cut'] + d / 2)])
+        no = unary_union([s[1].buffer(d / 2 + max(R['clearance'], .2)) for S in cu.L.values() for s in S if s[0] != net and s[2] != 'pour'] + [s[1].buffer(d / 2 + .1) for S in cu.L.values() for s in S if s[2] == 'pad'] + [g.buffer(d / 2) for _, g, types, _ in B.regions if 5 in types or 7 in types] + [Point(x, y).buffer(r + h / 2 + R['hole_hole']) for x, y, r, *_ in B.holes] + [Point(v[1], v[2]).buffer(v[3] + h / 2 + R['hole_hole']) for v in cu.vias] + [B.cuts.buffer(R['cut'] + d / 2)])
         ok = B.outline.buffer(-R['edge'] - d / 2 - .2).difference(no); have = [Point(v[1], v[2]) for v in cu.vias if v[0] == net]; x0, y0, x1, y1 = B.outline.bounds; n = 0; y = y0 + pitch / 2
         while y < y1:
             x = x0 + pitch / 2

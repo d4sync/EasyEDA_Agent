@@ -2,7 +2,7 @@
 const a = __CLI__.args, P = eda.pcb_MathPolygon, err = [], out = {made: {}}, n = k => { out.made[k] = (out.made[k] || 0) + 1; };
 const api = {poly: eda.pcb_PrimitivePolyline, line: eda.pcb_PrimitiveLine, arc: eda.pcb_PrimitiveArc, fill: eda.pcb_PrimitiveFill, pad: eda.pcb_PrimitivePad, region: eda.pcb_PrimitiveRegion};
 const go = async (what, f) => { try { const r = await f(); if (r === false || r === undefined || r === null) throw new Error('returned ' + r); n(what); return r; } catch (e) { err.push([what, String(e)]); } };
-if (a.layers) { const have = (await eda.pcb_Layer.getAllLayers()).filter(l => l.layerStatus !== 0 && (l.id < 3 || (l.id > 14 && l.id < 47))).length; if (have !== a.layers) await go('layer count', () => eda.pcb_Layer.setTheNumberOfCopperLayers(a.layers)); }
+if (a.layers) { const have = (await eda.pcb_Layer.getAllLayers()).filter(l => l.layerStatus !== 0 && (l.id < 3 || (l.id > 14 && l.id < 47))).length; if (have !== a.layers) await go('layer count', async () => { if (await eda.pcb_Layer.setTheNumberOfCopperLayers(a.layers)) return true; throw new Error(have > a.layers ? 'the board still has copper on its inner layers, delete it there first' : 'EasyEDA refused ' + a.layers + ' layers'); }); }
 for (const k of Object.keys(api)) for (const id of (a.del || {})[k] || []) await go('deleted ' + k, async () => (await api[k].delete(id)) !== false);
 for (const s of a.outline || []) await go('outline', () => api.poly.create('', 11, P.createPolygon(s), 5, true));
 for (const [name, x, y, h, d, net, plated] of a.holes || []) await go('hole', () => api.pad.create(12, name, x, y, 0, ['ELLIPSE', d, d], net || '', ['ROUND', h], 0, 0, 0, plated, undefined, undefined, undefined, undefined, true));

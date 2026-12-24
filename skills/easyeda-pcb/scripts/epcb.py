@@ -65,8 +65,26 @@ def init(want=None, file=None):
     s, v = hit[0]; old = json.load(open('pcb.json', encoding='utf-8')) if os.path.exists('pcb.json') else {}
     if old.get('project') not in (None, v['project']): sys.exit('pcb.json here belongs to another project (%s); use a different folder' % old.get('name'))
     pcbs = [p[0] for p in v['pcbs']]; sch = [p[1] for p in v['schematics']]
-    c = {'name': v['name'], 'project': v['project'], 'pcb': old.get('pcb') if old.get('pcb') in pcbs else pcbs[0] if pcbs else None, 'schematic': old.get('schematic') if old.get('schematic') in sch else sch[0] if sch else None, 'rules': {}, 'power_nets': [], **{k: x for k, x in old.items() if k in ('rules', 'power_nets')}, 'session': s['sessionId']}
+    c = {'rules': {}, 'power_nets': [], **old, 'name': v['name'], 'project': v['project'], 'pcb': old.get('pcb') if old.get('pcb') in pcbs else pcbs[0] if pcbs else None, 'schematic': old.get('schematic') if old.get('schematic') in sch else sch[0] if sch else None, 'session': s['sessionId']}
     json.dump(c, open('pcb.json', 'w', encoding='utf-8'), indent=1, ensure_ascii=False); print('pcb.json: %s, session %s, PCBs %s, schematics %s' % (c['name'], c['session'], [p[1] for p in v['pcbs']], sch))
+
+
+def loaded(session, seconds=40):
+    """wait until the project in a new window has its schematic and board"""
+    for _ in range(seconds):
+        time.sleep(1); d = cli('invoke', '--session', session, '--code-file', os.path.join(HERE, 'js', 'info.js')); v = d.get('value') or {}
+        if d.get('ok') and v.get('pcbs') and v['schematics']: return True
+    return False
+
+
+def open_file(f, more=()):
+    f = os.path.abspath(f); same = lambda s: s['status'] == 'alive' and os.path.normcase(os.path.abspath(s.get('path') or '')) == os.path.normcase(f)
+    if not os.path.exists(f): sys.exit('no such file: ' + f)
+    if not any(same(s) for s in cli('session', 'list')['value']):                       # already open: use that window
+        d = cli('open', '--path', f, *more)
+        if not d.get('ok'): sys.exit('EasyEDA did not open the file: %s' % json.dumps(d.get('error'))[:400])
+        if not loaded(d['value']['sessionId']): print('note: this project has no schematic or no PCB yet, or it is still loading')
+    init(file=f)
 
 
 def new(name, about=''):
@@ -75,10 +93,7 @@ def new(name, about=''):
     f = next((g for d in v['folders'] for g in glob.glob(os.path.join(d, name, name + '.eprj3')) + glob.glob(os.path.join(d, name + '.eprj3'))), None)
     if not f: sys.exit('project created (%s) but its file was not found in %s' % (v['project'], v['folders']))
     print(f); s = cli('open', '--path', f)['value']['sessionId']
-    for _ in range(30):                                                 # EasyEDA adds an empty schematic and PCB by itself when a new project is opened
-        time.sleep(1); d = cli('invoke', '--session', s, '--code-file', os.path.join(HERE, 'js', 'info.js'))
-        if d.get('ok') and (d.get('value') or {}).get('pcbs') and d['value']['schematics']: break
-    else: js('first_board', {}, conf={'session': s})
+    if not loaded(s, 30): js('first_board', {}, conf={'session': s})       # EasyEDA adds an empty schematic and PCB by itself when a new project is opened
     init(name)
 
 
@@ -377,7 +392,7 @@ if __name__ == '__main__':
     a = sys.argv[1:]; c = a.pop(0) if a else ''
     if c in ('', '-h', '--help'): print(__doc__)
     elif c == 'init': init(*a[:1])
-    elif c == 'open': d = cli('open', '--path', os.path.abspath(a[0]), *a[1:]); print(json.dumps(d)[:300]); time.sleep(3); init(file=a[0])
+    elif c == 'open': open_file(a[0], a[1:])
     elif c == 'new': new(a[0], ' '.join(a[1:]))
     elif c == 'setup': setup(a[0] if a else 'setup.json')
     elif c == 'js': print(json.dumps(js(a[0], json.loads(open(a[1][1:], encoding='utf-8').read() if a[1][0] == '@' else a[1]) if len(a) > 1 else None), ensure_ascii=False, indent=1))
