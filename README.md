@@ -1,63 +1,128 @@
+<div align="center">
+
 # EasyEDA_Agent
 
-*[English](README.en.md)*
+**Let an AI agent design and check circuit boards in EasyEDA Pro — with no autorouter.**
 
-Bộ kỹ năng và công cụ để AI agent (Claude Code và các agent tương tự) **tự thiết kế và soát lỗi mạch in trong EasyEDA Pro**: từ ý tưởng, sơ đồ, đặt linh kiện, đi dây thủ công, mô phỏng, tới file Gerber.
-
-Agent làm việc như một kĩ sư layout: tự quyết định từng đường dây, chụp ảnh board để tự nhìn và tự sửa, rồi chứng minh bằng các phép kiểm tra độc lập. Không dùng autoroute.
-
-<p align="center">
-  <img src="docs/images/board_3d.png" alt="Board 4 lớp do agent đi dây" height="440" />
-  &nbsp;&nbsp;&nbsp;&nbsp;
-  <img src="docs/images/board_thuc_te.png" alt="Board HAT gắn với Raspberry Pi 5 trong khung 3D" height="440" />
+<p>
+  <img src="https://img.shields.io/badge/EasyEDA%20Pro-4.1%2B-2f6feb?style=flat-square" alt="EasyEDA Pro 4.1+" />
+  <img src="https://img.shields.io/badge/Python-3.10%2B-3776ab?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+" />
+  <img src="https://img.shields.io/badge/Agent-Claude%20Code-d97757?style=flat-square" alt="Claude Code" />
+  <img src="https://img.shields.io/badge/Routing-Manual%2045%C2%B0-1f883d?style=flat-square" alt="Manual 45° routing" />
 </p>
 
-<p align="center"><em>Board thật đã làm bằng quy trình này: HAT cho Raspberry Pi 5, 86 × 137 mm, 4 lớp, 328 linh kiện, có sạc 2 pin, USB hub, màn hình, bàn phím, âm thanh. Ảnh chụp từ khung 3D của EasyEDA Pro. Board này chưa được sản xuất.</em></p>
+**English** · [Tiếng Việt](README.vi.md)
 
-## Làm được gì
+<p>
+  <a href="#what-it-does">What it does</a> ·
+  <a href="#workflow">Workflow</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#use">Use</a> ·
+  <a href="#good-to-know">Good to know</a>
+</p>
 
-| | |
-|---|---|
-| ![Nhiệt](docs/images/heat.jpg) | ![Dòng](docs/images/current.jpg) |
-| **Nhiệt độ** từng linh kiện, tính trên đồng thật của board | **Dòng điện**, sụt áp, via nào quá tải |
-| ![Cắt lớp](docs/images/section.jpg) | ![Đi dây](docs/images/routing.jpg) |
-| **Kiểm tra va chạm 3D** với Pi 5, vỏ máy, tản nhiệt qua file STEP | **Đi dây 45° thủ công**, vùng đồng công suất, via tản nhiệt |
+<br />
 
-- Vẽ sơ đồ bằng code, chọn linh kiện LCSC còn nhiều hàng, tải và đọc datasheet.
-- Kiểm tra: DRC, ngắn mạch và hở mạch ngay trên Gerber, đường hồi tiếp, cặp vi sai, trở kháng, ESD, khả năng sản xuất, tồn kho.
-- Soát một board **có sẵn** bằng một lệnh, kể cả board không làm bằng bộ này.
-- Lập đội agent đóng vai kĩ sư khó tính, soát độc lập rồi phản biện nhau.
-- Giữ đúng quy cách JLCPCB không phát sinh phụ phí.
+<p>
+  <img src="docs/images/board_3d.png" alt="4-layer board routed by the agent" height="340" />
+  &nbsp;&nbsp;&nbsp;&nbsp;
+  <img src="docs/images/board_thuc_te.png" alt="HAT board mounted on a Raspberry Pi 5 in 3D view" height="340" />
+</p>
 
-## Cài đặt
+<sub><em>A real design made this way: a Raspberry Pi 5 HAT, 86 × 137 mm, 4 layers, 328 parts — two-cell charger, USB hub, display, keyboard and audio.<br />Pictures from the 3D view of EasyEDA Pro. The board has not been manufactured yet.</em></sub>
 
-Cần có [EasyEDA Pro](https://easyeda.com/page/download) (bản 4.1 trở lên), [Python](https://www.python.org/downloads/) 3.10 trở lên và [Claude Code](https://claude.com/claude-code).
+</div>
 
-Tải repo này về, mở terminal trong thư mục và chạy:
+<br />
+
+> A skill and a set of tools that let an AI agent (Claude Code and similar) handle the full PCB design flow in EasyEDA Pro: from the idea through schematic, placement, manual routing and simulation to the Gerber files. The agent works like a layout engineer — deciding every track, taking pictures of the board to inspect and fix its own work, then proving the result with independent checks.
+
+## What it does
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/heat.jpg" alt="Temperature analysis" /><br />
+      <strong>Part temperatures</strong><br />
+      <sub>Calculated on the real copper of the board</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/current.jpg" alt="Current and voltage drop analysis" /><br />
+      <strong>Current &amp; voltage drop</strong><br />
+      <sub>Flags weak paths and overloaded vias</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/images/section.jpg" alt="3D collision check" /><br />
+      <strong>3D collision check</strong><br />
+      <sub>Matches against a host board, case or cooler (STEP)</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/images/routing.jpg" alt="Manual 45-degree routing" /><br />
+      <strong>Manual 45° routing</strong><br />
+      <sub>Clean power areas and thermal vias</sub>
+    </td>
+  </tr>
+</table>
+
+<br />
+
+| Area | Capabilities |
+| :--- | :--- |
+| **Schematics &amp; parts** | Schematics from code, well-stocked LCSC parts, datasheets downloaded and read. |
+| **Independent checks** | DRC, shorts and opens directly in the Gerber files, return paths, differential pairs, impedance, ESD, manufacturability, stock. |
+| **Existing board audit** | Audit any open board with one command — including boards made without these tools. |
+| **Multi-agent review** | Runs a team of strict reviewer agents who work independently first, then challenge each other's findings. |
+| **Fab rules** | Stays within the JLCPCB options that cost nothing extra. |
+
+## Workflow
+
+<div align="center">
+
+`Idea` &nbsp;→&nbsp; `Schematic & LCSC` &nbsp;→&nbsp; `Placement` &nbsp;→&nbsp; `Manual 45° routing` &nbsp;→&nbsp; `Sim & Checks` &nbsp;→&nbsp; `Gerber`
+
+</div>
+
+## Install
+
+**Requires:** [EasyEDA Pro](https://easyeda.com/page/download) (`4.1+`) · [Python](https://www.python.org/downloads/) (`3.10+`) · [Claude Code](https://claude.com/claude-code)
+
+Download this repository, open a terminal in its folder and run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
-macOS và Linux: `sh install.sh` (chưa thử trên hai hệ này).
+<details>
+<summary>macOS / Linux</summary>
 
-## Dùng
+```sh
+sh install.sh
+```
 
-1. Mở EasyEDA Pro.
-2. Tạo một thư mục trống cho board, mở Claude Code trong đó.
-3. Nói điều bạn muốn. Ví dụ:
+<sub>Note: not tested on these two platforms yet.</sub>
 
-> Làm cho mình một board đồng hồ thông minh dùng ESP32, sạc USB-C, tự quyết hết và báo mình khi xong.
+</details>
 
-> Soát giúp mình board đang mở trong EasyEDA, đừng sửa gì, chỉ báo lỗi.
+## Use
 
-> Cho một đội agent chuyên gia PCB phản biện nhau về layout này.
+1. Open **EasyEDA Pro**.
+2. Create an **empty folder** for the board and start **Claude Code** inside it.
+3. Describe what you want in plain words:
 
-Dùng agent khác: bảo nó đọc file `AGENTS.md`.
+| Goal | Example prompt |
+| :--- | :--- |
+| **Design from scratch** | *"Make me a smartwatch board with an ESP32 and USB-C charging. Decide everything yourself and report when it is done."* |
+| **Audit an existing board** | *"Check the board that is open in EasyEDA. Change nothing, only report."* |
+| **Expert review debate** | *"Let a team of PCB experts argue about this layout."* |
 
-## Cần biết
+> **Using another agent?** Tell it to read [`AGENTS.md`](AGENTS.md).
 
-- Kết quả mô phỏng là **tính toán, không phải đo**. Board có đạt EMC hay không chỉ phòng thí nghiệm mới xác nhận được.
-- Hãy tự xem lại trước khi đặt hàng. Agent không tự đặt hàng hay thanh toán.
-- EasyEDA cập nhật thường xuyên. Agent có lệnh tự kiểm tra tương thích và hướng dẫn cách thích ứng.
-- Repo này không phải sản phẩm của EasyEDA, JLCPCB hay LCSC.
+## Good to know
+
+> [!IMPORTANT]
+> - Simulation results are **calculated, not measured**. Only a lab can confirm that a board passes EMC.
+> - **Review the board yourself before ordering.** The agent never orders or pays.
+> - EasyEDA is updated often; the repo includes a compatibility check and a guide for adapting to changes.
+> - This is not an official product of EasyEDA, JLCPCB or LCSC.
