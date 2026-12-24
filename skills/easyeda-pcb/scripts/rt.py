@@ -226,13 +226,13 @@ def main(a):
     if not a or a[0] in ('-h', '--help'): return print(__doc__)
     real = '--board' in a; a = [x for x in a if x != '--board']; B = board()
     if a[0] == 'parts':
-        C = [c for c in B.d['comp'] if c[5] is not None]; n = 0
+        C = [c for c in B.d['comp'] if c[5] is not None]; n = 0; G = defaultdict(list); [G[q[0]].append(q[4]) for q in B.pads]
         for c in sorted(C, key=lambda c: -(c[7] - c[5]) * (c[8] - c[6])):
             if c[0] in a[1:] or len(a) == 1: print('%-6s %-6s %5.1f x %-5.1f mm  x %.1f..%.1f  y %.1f..%.1f  %s' % (c[0], 'bottom' if c[1] == 2 else 'top', c[7] - c[5], c[8] - c[6], c[5], c[7], c[6], c[8], c[11]))
         for i, c in enumerate(C):
             for e in C[i + 1:]:
                 w, h = min(c[7], e[7]) - max(c[5], e[5]), min(c[8], e[8]) - max(c[6], e[6])
-                if c[1] == e[1] and w > .05 and h > .05 and (len(a) == 1 or c[0] in a or e[0] in a): n += 1; print('OVERLAP %s / %s: %.2f x %.2f mm at (%.1f, %.1f)' % (c[0], e[0], w, h, max(c[5], e[5]) + w / 2, max(c[6], e[6]) + h / 2))
+                if c[1] == e[1] and w > .05 and h > .05 and (len(a) == 1 or c[0] in a or e[0] in a): n += 1; g = min((u.distance(v) for u in G[c[0]] for v in G[e[0]]), default=9); print('OVERLAP %s / %s: %.2f x %.2f mm at (%.1f, %.1f), nearest pads %.2f mm apart%s' % (c[0], e[0], w, h, max(c[5], e[5]) + w / 2, max(c[6], e[6]) + h / 2, g, '   TOO CLOSE' if g < .2 else ''))
         print('%d parts, %d overlapping outlines (the box round pads and silkscreen; an L-shaped part may have a free corner, so look)' % (len(C), n)); return n > 0
     if not real and a[0] in ('img', 'check') and not os.path.exists(os.path.join(pcblib.root(), 'routes', 'ORDER')): real = True; print('nothing routed yet: this is the live board'); blocks = [] if real else load_blocks()
     items = [('board', i) for i in B.copper()] if real else [(b.name, i) for b in blocks for i in b.items]; cu = Copper(items, B); cmd, a = a[0], a[1:]
