@@ -1,0 +1,88 @@
+# Circuit blocks: what to look out for
+
+Checklists for blocks that come back on almost every board. They tell you what to check, not what values to use: values come from the datasheet of the part you chose.
+
+Contents: USB-C input · battery and charger · switching regulator · linear regulator · load switch and eFuse · microcontroller · USB data · display · audio · I2C sensors · buttons and connectors · test points
+
+## USB-C input (device)
+- 5.1 kΩ from **each** CC pin to ground, two separate resistors. One shared resistor fails with some cables.
+- Without a PD controller expect 5 V only, and 0.5 A until the CC level says more. With PD: everything on VBUS must survive the highest voltage the controller can ask for, plus the overshoot at plug-in. TVS chosen by its clamp voltage, not by its stand-off voltage.
+- Input capacitance on VBUS before a switch: 1 to 10 µF. More breaks the inrush rule.
+- Both D+ pads and both D− pads joined right at the connector. ESD part next, then the chip.
+- Shield to ground at the connector, all shell pads soldered.
+- The current starts at the pads: two or more pads, short, straight into an area. Vias right behind them for the full current, one spare.
+
+## Battery and charger
+- Charge current at most what the cell's sheet allows (often 0.5 C for small pouch cells), end voltage right for the chemistry, NTC input used or tied the way the sheet says.
+- Can the board run while it charges? Without a power path the load disturbs the end-of-charge detection.
+- Protection against over-charge, over-discharge, short circuit: in the cell pack or on the board, never "probably in the pack". Trip values with tolerance against the cell's limits.
+- Reverse polarity: plugs of LiPo cells are not standardised. Print + and − beside the connector and protect with a FET if the owner uses loose cells.
+- Two cells in series need balancing and protection for each cell. The minus of the pack is not ground when the protection sits in the minus line; keep these nets apart in name and copper.
+- A battery supplies tens of amperes into a short: battery copper is fused or protected as near to the connector as possible, no signal vias in between, nothing under screw heads.
+- Shelf current: add up every part that stays connected, dividers too. "Off" for three months should not kill the cell.
+- Lowest battery voltage × dropout decides whether 3.3 V holds at the peak current.
+
+## Switching regulator
+- Input capacitor loop first, everything else later. High-frequency ceramic 100 nF directly at the pins in addition to the large ones.
+- Capacitance at the working voltage, coil by saturation at the peak current and highest temperature.
+- Feedback: divider at the pin, sense track from the output capacitor, not from the coil, away from the switch node.
+- Bootstrap, soft start, mode pin, enable threshold: read each one. Can it start into a charged output? What does it do below its minimum input?
+- Switch node small, on one layer, no vias if possible.
+- A regulator that fails short puts its input on the output. If something expensive hangs there, an eFuse with over-voltage cut-off between them.
+
+## Linear regulator
+- Heat = (Vin − Vout) × I, `calc.py ldo`. Output capacitor with the ESR range the sheet asks for.
+- Dropout at the peak current, with the battery nearly empty.
+- Reverse current when the output is held up and the input falls.
+
+## Load switch and eFuse
+- An input capacitor right at the pin, even if the sheet hides it in the text. Without it the supply line's inductance kills the part at switch-off.
+- Current limit with tolerance: the lowest value must be above the real peak, the highest below what the copper and connector stand.
+- Slow start fast enough for the load, slow enough for the source.
+- What does it do after a fault: retry or stay off?
+
+## Microcontroller and radio module
+- All supply pins, all with capacitors; the exposed pad to ground with vias.
+- Boot and strap pins: levels at reset are defined by resistors and not disturbed by what is connected there. Get the list from the datasheet for the exact chip.
+- Reset with the resistor and capacitor the maker asks for. A way to program it when the firmware is broken: buttons or test pads for boot and reset, and the serial or USB lines.
+- Radio peaks: an ESP32 draws several hundred mA for a moment. Regulator, capacitors and battery path must supply it without a dip.
+- Module antenna over the board edge or with the free area of the datasheet, no copper on any layer, no battery, display, screw or USB shell nearby.
+- Pins that only exist as inputs, or are used by the flash inside the module: check before the schematic, not after.
+- What does every output do before the firmware runs? Motors, backlights, amplifiers and power switches get a resistor that keeps them off.
+
+## USB data
+- 90 Ω pair, equal length, ground below, no stubs, at most one layer change with ground vias beside it.
+- Hub: crystal and its capacitors, over-current inputs, VBUS switch per port, unused ports as the sheet says.
+- A device must not feed VBUS back to the host.
+
+## Display on a flex cable
+- Pin 1, contact side, cable type (contacts on the same side or on opposite sides) and the folding of the cable decide the pin order. This is the most common fatal mistake, so work it out in writing:
+  1. From the display's drawing: is pin 1 left or right when you look at the picture side with the cable pointing down? On which side of the cable are the bare contacts there?
+  2. Fold the cable the way it will lie in the product. A fold to the back mirrors it: seen from the back of the board, left and right change places, and contacts that faced the back of the display now face away from the board.
+  3. From the connector's drawing: pin 1, and whether its contacts touch the cable from below (bottom contact) or above (top contact).
+  4. Write the table display pin → connector pin. With n pins it is either `k` or `n + 1 − k`. Then check the length: tail minus bend minus insertion depth must reach the connector.
+  5. Say in the bring-up document how to test it before the display is plugged in: supply and ground at the named connector pins.
+  In doubt take a connector with contacts on both sides, but the order of the pins is still yours.
+- Backlight: LED current and voltage from the display's sheet, driver or resistor for it, PWM pin low at reset.
+- Order of supplies and reset timing.
+- Parallel RGB buses: series resistors at the source, clock with extra distance, all lines above ground, length only roughly equal (a few cm do not matter below 50 MHz).
+
+## Audio
+- Class-D outputs: short, together, ferrite plus capacitor if the speaker wire is longer than a few cm; speaker minus is not ground.
+- Quiet supply for the codec, ground in one piece (no split), no switch node near the inputs.
+- Mute or shutdown held during power-up, or the owner hears a bang at each start.
+- Headphone jack: which contact is the switch, and is it open or closed without a plug?
+
+## I2C sensors
+- One set of pull-ups per bus, to the rail that is alive when the bus is used. Addresses do not collide.
+- Motion sensor near the middle of a stiff area, away from screws, motors and heat, axes noted on the silkscreen or in the documents.
+- Interrupt lines to pins that can wake the controller.
+
+## Buttons and connectors
+- Everything a finger can reach gets an ESD path. Button lines: resistor plus 100 nF, or debouncing in firmware plus an ESD part.
+- Connector retention: more than the signal pads must be soldered. Hand force on side buttons goes into the board: anchor pads, enough edge.
+- Same connector type for two different voltages: do not. If you must, a clear print.
+
+## Test points
+- Every rail, ground (several, spread), every bus, reset, boot, enable lines and power-good. 1.0 to 1.5 mm, on one side, reachable when the board is mounted.
+- Print the net name next to each. Check after every change that the text still matches the net.

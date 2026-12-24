@@ -1,0 +1,62 @@
+# Placement and routing by hand
+
+## Placement
+Write `placement.json`: `[["U1", 18.5, 12, 0, "top"], …]`, then `epcb.py place placement.json`, `epcb.py dump`, `rt.py img`. Think in this order:
+1. Things that cannot move: connectors, holes, buttons, displays, antennas with their free area at the board edge.
+2. The path of the power from the connector to the load, as short and straight as possible, without crossing signals.
+3. Each switching regulator as one tight group. The input capacitor touches the chip's input and ground pins, the coil sits at the switch pin, the feedback parts at the feedback pin, away from the coil.
+4. Crystal beside its pins, away from edges, cables and switch nodes.
+5. ESD parts directly at the connector, on the way in.
+6. Quiet things (audio, sensors, references) far from regulators and fast buses.
+7. Decoupling at every supply pin, on the same side as the chip, ground end with its own via.
+8. Turn parts so that their tracks do not cross. Ten minutes of turning saves hours of routing.
+9. Space for a hand and an iron: rows of small parts at least 0.3 mm between pads of neighbours, more beside tall parts.
+
+Then ask of every group: what would I be ashamed of in a review? Check `dfm.py` (EasyEDA's DRC stays silent when two pads of the same net touch) and look at the 3D picture.
+
+## Writing copper
+`routes/<block>.py`, listed in `routes/ORDER`:
+
+```python
+from rt import Block, P
+def build():
+    b = Block()
+    b.T('SDA', 'L1', 0.15, [P('U1', 5), (12.0, 30.2), P('R3', 1)])       # corners become 45 degrees by themselves
+    b.V('SDA', 14.0, 31.0)                                              # signal via; 'pwr' for the larger one
+    b.vgrid('VSYS', 20, 40, 3, 4, 0.9)                                    # via array
+    b.F('VSYS', 'L1', [(18, 38), (24, 38), (24, 45), (18, 45)])            # solid area, does not avoid other nets
+    b.Pour('GND', 'L2', [(0, 0), (40, 0), (40, 30), (0, 30)], prio=1)      # avoids other nets
+    b.TP('SDA', 30, 12)                                                 # test pad
+    return b
+```
+
+Comment why, not what. `rt.py check` finds spacing, edge, hole and connection faults before anything touches the board and lists pair lengths. `epcb.py plan` shows what a push would change, `epcb.py push` applies the difference, reloads, compares and runs the DRC. It deletes only copper that an earlier push made; copper drawn by the owner is reported and kept.
+
+Order: power loops → pairs → fast buses → clocks → audio, sensors → slow signals → ground vias at every ground pad → planes → `rt.py stitch` proposals, reviewed one by one.
+
+## What good copper looks like
+- **Return path.** Every fast track has unbroken ground right below it. Where it changes layers a ground via stands beside it, within 1.5 mm. Nothing fast crosses a slot or a gap.
+- **Pairs.** Both lines together, same layer, same vias, at most 0.15 mm difference. The bump that corrects the length sits where the difference arises. Join the doubled USB-C pads right at the connector.
+- **Clocks and switch nodes.** Three widths away from everything else. Switch node: short and wide, no larger than the current needs, because its area radiates.
+- **Power.** Areas, not tracks. Current spreads from a pad in a fan, so the area must be wide right at the pad. Several vias where power changes layers, placed across the current, not in a line behind each other. Start at the real connector pin: a wide area behind a single via is a single via.
+- **Do not punch power areas.** A signal or ground via in the middle of a supply area makes the current squeeze around it. Move the via to the other side of the capacitor.
+- **Heat.** Copper on both outer layers around the hot part, many vias, no thermal spokes on pads that carry heat or amperes. Vias in a large exposed pad: 0.30 mm holes are fine. No open via in a small pad: it sucks the solder away.
+- **Ground pour** in one piece. No slivers, no islands without a via, no long finger that ends in nothing.
+- **Fan-outs** regular, tracks parallel with equal spacing, no track between two pads of a small part unless it must be.
+- **Edges.** Copper at least 0.30 mm from the edge, planes 0.50 mm, ground vias along the edge every few mm. No powered copper under screw heads.
+- **Antenna.** Free area on all layers exactly as in the module's datasheet, at the board edge, no metal nearby.
+
+## Looking
+`rt.py img` is the plan with net names. `epcb.py shot L1 x0 y0 x1 y1` is the truth: EasyEDA's own canvas with a mm scale, 40 px per mm, sharp below about 30 × 20 mm. `epcb.py shot3d` shows bodies and silkscreen. Open the pictures; a file you did not open was not checked.
+
+For each area on each layer ask:
+1. Can I follow the current from source to load and back with my finger? Where is the narrowest point?
+2. Where does the return current of this fast track flow? Is there a cut in its way?
+3. Which via, track or gap would I move if I had to be proud of this?
+4. Is there a place where a hand solderer would curse?
+5. Does it look calm? Disorder usually marks a real problem.
+
+Bottom-side pictures are seen through the board, so text is mirrored and left stays left.
+
+## When it does not fit
+In this order: turn or move the parts of the block, move the neighbouring block, change the pin assignment of the controller (firmware is easier to change than copper), use the other outer layer, make room by moving a connector or slot (ask, it is mechanical). Not on the list: thinner spacing than the rules, tracks on the ground planes, smaller vias that cost extra, a changed footprint.

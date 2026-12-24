@@ -1,0 +1,130 @@
+"""Does the board fit on, under or inside something else? Real clearances between two STEP models: this board and a computer module, a case, a cooler.
+
+  fit3d.py look other.step          size and biggest parts of the other model, to find out how it lies in its own coordinates
+  fit3d.py                          clearance of every part, from fit.json -> table, build/3d/fit_map.png (height left over every place)
+  fit3d.py pic                      pictures of both together: build/3d/fit_<view>.png and the sections asked for in fit.json
+Before: `epcb.py step` (writes build/3d/board.step). fit.json:
+  {"other": "../models/pi5.step",      model of the thing the board is mounted on, any number of files as a list
+   "axes": ["-x", "-y", "z"],          which axis of the other model points along the board's right, up and up-from-the-other-thing (see `look`)
+   "origin": [85.0, 56.0, 1.4],        point of the other model, in its own coordinates, that is placed at "at"
+   "at": [0.5, 0.5],                   the same point on this board in front-view mm (x right, y down), for example the centre of the same screw hole
+   "gap": 15.4,                        distance from that point's height to the face of this board which looks at the other thing
+   "face": "bottom",                   side of this board that looks at the other thing
+   "min": 0.5,                         clearance you want
+   "ignore": ["J4"],                   parts that touch on purpose (the plug between both)
+   "sections": [["x", 8.0], ["y", 30.0]]}   cuts for the pictures, board coordinates
+Needs a second Python environment because the CAD library is big: `python -m venv cad` and `cad/Scripts/pip install cadquery-ocp vtk pillow numpy scipy shapely`,
+then put "cad_python": "<path to that python>" into fit.json or set the variable EPCB_CAD_PYTHON."""
+import json, math, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+G = .1
+
+
+class pcblib:                                                 # the CAD environment needs no shapely
+    @staticmethod
+    def root():
+        d = os.getcwd()
+        while not os.path.exists(os.path.join(d, 'pcb.json')):
+            if os.path.dirname(d) == d: sys.exit('no pcb.json here or above')
+            d = os.path.dirname(d)
+        return d
+
+    @staticmethod
+    def path(*p): q = os.path.join(pcblib.root(), *p); os.makedirs(os.path.dirname(q), exist_ok=True); return q
+
+
+def again(cfg):
+    """run in the CAD environment if this one has no CAD library"""
+    try: import OCP; return                                   # noqa
+    except ImportError: pass
+    py = os.environ.get('EPCB_CAD_PYTHON') or cfg.get('cad_python')
+    if not py or os.environ.get('EPCB_CAD'): sys.exit('no CAD library here. ' + __doc__.split('Needs a')[1].join(['Needs a', '']))
+    sys.exit(subprocess.run([py, os.path.abspath(__file__), *sys.argv[1:]], env={**os.environ, 'EPCB_CAD': '1'}).returncode)
+
+
+def meshes(cfg):
+    import numpy as np; from step2mesh import convert
+    own = pcblib.path('build', '3d', 'board.step')
+    if not os.path.exists(own): sys.exit('run `epcb.py step` first')
+    convert(own, own[:-5] + '.npz'); b = np.load(own[:-5] + '.npz'); L = cfg['other'] if isinstance(cfg['other'], list) else [cfg['other']]; O = []
+    ax = {'x': 0, 'y': 1, 'z': 2}; s = [-1 if a[0] == '-' else 1 for a in cfg['axes']]; k = [ax[a[-1]] for a in cfg['axes']]; o = cfg['origin']
+    for f in L:
+        d = pcblib.path('build', '3d', os.path.splitext(os.path.basename(f))[0] + '.npz'); convert(os.path.join(pcblib.root(), f), d); z = np.load(d); T = z['tri']; O.append((np.stack([s[i] * (T[..., k[i]] - o[k[i]]) for i in range(3)], -1), z['rgb'], z['off'], z['names']))
+    n = np.cumsum([0] + [len(q[0]) for q in O]); return b, (np.concatenate([q[0] for q in O]), np.concatenate([q[1] for q in O]), np.concatenate([q[2][:-1] + n[i] for i, q in enumerate(O)] + [[n[-1]]]).astype(int), np.concatenate([q[3] for q in O]))
+
+
+def frame(cfg, b, o):
+    """both models in one frame: X right, Y up, Z away from the other thing; Z = 0 is the reference height of the other thing. A board that looks down with its
+    top side is turned over, as you would do by hand (left and right change places)."""
+    import numpy as np
+    B = b['tri'].astype(np.float32).copy(); names = b['names']; body = max(range(len(names)), key=lambda i: np.ptp(b['tri'][b['off'][i]:b['off'][i + 1]].reshape(-1, 3)[:, :2], axis=0).prod()); q = b['tri'][b['off'][body]:b['off'][body + 1]].reshape(-1, 3); lo, hi = float(q[:, 2].min()), float(q[:, 2].max()); ax, ay = cfg['at']; down = cfg.get('face', 'bottom')
+    if down == 'bottom': B[..., 2] += cfg['gap'] - lo; off = (ax, -ay)
+    else: B[..., 0] *= -1; B[..., 2] = cfg['gap'] + hi - B[..., 2]; off = (-ax, -ay)
+    T = o[0] + np.array([off[0], off[1], 0], np.float32); return B, T.astype(np.float32), body, hi - lo
+
+
+def heights(T, X0, Y0, W, H, sign):
+    """highest (+1) or lowest (-1) point over every 0.1 mm cell"""
+    import numpy as np
+    M = np.full((H, W), -np.inf, np.float32); e = np.maximum.reduce([np.linalg.norm(T[:, i] - T[:, (i + 1) % 3], axis=1) for i in range(3)]); k = np.minimum(2 ** np.ceil(np.log2(np.clip(np.ceil(e / G), 1, 1024))).astype(int), 1024)
+    for n in np.unique(k):
+        q = T[k == n]; i, j = np.meshgrid(np.arange(n + 1), np.arange(n + 1)); m = i + j <= n; a, b = (i[m] / n).astype(np.float32), (j[m] / n).astype(np.float32); st = max(1, 3000000 // len(a))
+        for s in range(0, len(q), st):
+            t = q[s:s + st]; P = (t[:, None, 0] * (1 - a - b)[None, :, None] + t[:, None, 1] * a[None, :, None] + t[:, None, 2] * b[None, :, None]).reshape(-1, 3); x, y = ((P[:, 0] - X0) / G).astype(int), ((P[:, 1] - Y0) / G).astype(int); ok = (x >= 0) & (x < W) & (y >= 0) & (y < H); np.maximum.at(M, (y[ok], x[ok]), sign * P[ok, 2])
+    return sign * M
+
+
+def clear(cfg):
+    import numpy as np
+    from PIL import Image, ImageDraw
+    b, o = meshes(cfg); B, T, body, th = frame(cfg, b, o); q = B[b['off'][body]:b['off'][body + 1]].reshape(-1, 3); X0, Y0 = q[:, 0].min() - 3, q[:, 1].min() - 3; W, H = int((q[:, 0].max() + 3 - X0) / G), int((q[:, 1].max() + 3 - Y0) / G); top = heights(T, X0, Y0, W, H, 1); R = []; keep = np.ones(len(B), bool); mirror = cfg.get('face', 'bottom') != 'bottom'
+    for i, n in enumerate(b['names']):
+        s = slice(b['off'][i], b['off'][i + 1]); des = 'BOARD' if i == body else str(n).split('/')[-1].split('=>')[0].split('-')[0]
+        if s.stop == s.start or des in cfg.get('ignore', []): keep[s] = i == body; continue
+        lo = heights(B[s], X0, Y0, W, H, -1); d = np.where(np.isfinite(lo) & np.isfinite(top), lo - top, np.inf); k = np.unravel_index(np.argmin(d), d.shape)
+        if np.isfinite(d[k]): x, y = k[1] * G + X0, k[0] * G + Y0; R.append((float(d[k]), des, float(top[k]), -x if mirror else x, -y))
+    R.sort(); want = cfg.get('min', .5); print('clearance to the other model, smallest first (gap %.2f mm, wanted %.2f mm)' % (cfg['gap'], want)); bad = [r for r in R if r[0] < want]
+    for d, n, h, x, y in R[:max(12, len(bad))]: print('  %-8s %6.2f mm  above something %.2f mm high, at (%.1f, %.1f)%s' % (n, d, h, x, y, '   HITS' if d < 0 else '   TOO CLOSE' if d < want else ''))
+    low = heights(B[keep], X0, Y0, W, H, -1); d = np.where(np.isfinite(low) & np.isfinite(top), low - top, np.nan); im = np.full((H, W, 3), 245, np.uint8); im[np.isfinite(low)] = (205, 225, 205); im[np.isfinite(d)] = (150, 200, 150); im[d < 3] = (250, 215, 120); im[d < want] = (240, 140, 60); im[d < 0] = (200, 20, 30); im = Image.fromarray(im[::-1]).resize((W, H)); g = ImageDraw.Draw(im)
+    for r in bad[:20]: x = ((-r[3] if mirror else r[3]) - X0) / G; y = H - (-r[4] - Y0) / G; g.ellipse([x - 14, y - 14, x + 14, y + 14], outline=(0, 0, 0), width=3); g.text((x + 17, y - 6), '%s %.2f' % (r[1], r[0]), fill=(0, 0, 0))
+    f = pcblib.path('build', '3d', 'fit_map.png'); im.save(f); print(f, '(red hits, orange below the wanted clearance, yellow below 3 mm, green free)'); print('parts below the wanted clearance:', [r[1] for r in bad] or 'none'); return len(bad)
+
+
+def pic(cfg):
+    import numpy as np, vtk
+    from vtk.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray, vtk_to_numpy
+    from PIL import Image
+    b, o = meshes(cfg); B, T, body, th = frame(cfg, b, o); col = b['rgb'].copy(); col[b['off'][body]:b['off'][body + 1]] = (22, 92, 60)
+
+    def actor(T, rgb, plane=None):
+        n = len(T); p = vtk.vtkPoints(); p.SetData(numpy_to_vtk(T.reshape(-1, 3).astype(np.float32), deep=1)); ids = np.empty((n, 4), np.int64); ids[:, 0] = 3; ids[:, 1:] = np.arange(3 * n).reshape(-1, 3); c = vtk.vtkCellArray(); c.ImportLegacyFormat(numpy_to_vtkIdTypeArray(ids.ravel(), deep=1)); d = vtk.vtkPolyData(); d.SetPoints(p); d.SetPolys(c); a = numpy_to_vtk(rgb, deep=1); d.GetCellData().SetScalars(a)
+        m = vtk.vtkPolyDataMapper(); m.SetInputData(d); m.SetColorModeToDirectScalars()
+        if plane: m.AddClippingPlane(plane)
+        q = vtk.vtkActor(); q.SetMapper(m); q.GetProperty().SetAmbient(.35); q.GetProperty().SetDiffuse(.7); return q
+
+    def shot(name, frm, up, plane=None, par=None):
+        r = vtk.vtkRenderer(); r.SetBackground(1, 1, 1); r.AddActor(actor(T, o[1], plane)); r.AddActor(actor(B, col, plane)); w = vtk.vtkRenderWindow(); w.SetOffScreenRendering(1); w.SetMultiSamples(8); w.SetSize(1800, 1100); w.AddRenderer(r)
+        A = B.reshape(-1, 3); lo, hi = A.min(0), A.max(0); c = (lo + hi) / 2; L = float(np.linalg.norm(hi - lo)); k = r.GetActiveCamera(); k.SetFocalPoint(*map(float, c)); k.SetPosition(*[float(c[i] + frm[i] * L * 2.4) for i in range(3)]); k.SetViewUp(*up); k.SetViewAngle(28)
+        if par: k.ParallelProjectionOn(); k.SetParallelScale(par)
+        lt = vtk.vtkLightKit(); lt.AddLightsToRenderer(r); r.ResetCameraClippingRange(); w.Render(); g = vtk.vtkWindowToImageFilter(); g.SetInput(w); g.ReadFrontBufferOff(); g.Update(); v = g.GetOutput(); d = v.GetDimensions(); f = pcblib.path('build', '3d', 'fit_%s.png' % name); Image.fromarray(vtk_to_numpy(v.GetPointData().GetScalars()).reshape(d[1], d[0], -1)[::-1, :, :3].copy()).save(f); print(f)
+    shot('above', (-.6, -.55, .6), (0, 0, 1)); shot('below', (-.5, -.5, -.7), (0, 0, 1)); shot('side', (-1, 0, .06), (0, 0, 1)); m = cfg.get('face', 'bottom') != 'bottom'
+    for ax, v in cfg.get('sections', []):
+        p = vtk.vtkPlane(); x = -v if m and ax == 'x' else v if ax == 'x' else -v; p.SetOrigin(*((x, 0, 0) if ax == 'x' else (0, x, 0))); p.SetNormal(*((1, 0, 0) if ax == 'x' else (0, 1, 0))); A = B.reshape(-1, 3); w = np.ptp(A[:, 1] if ax == 'x' else A[:, 0]); shot('cut_%s%g' % (ax, v), (-1, 0, 0) if ax == 'x' else (0, -1, 0), (0, 0, 1), p, float(w) * .32)
+
+
+def main(a):
+    if a and a[0] in ('-h', '--help'): return print(__doc__)
+    f = os.path.join(pcblib.root(), 'fit.json'); cfg = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; again(cfg); import numpy as np
+    if a and a[0] == 'look':
+        from step2mesh import convert
+        d = pcblib.path('build', '3d', os.path.splitext(os.path.basename(a[1]))[0] + '.npz'); convert(os.path.abspath(a[1]), d); z = np.load(d); R = []
+        for i, n in enumerate(z['names']):
+            q = z['tri'][z['off'][i]:z['off'][i + 1]].reshape(-1, 3)
+            if len(q): R.append((float(np.prod(np.ptp(q, axis=0) + .1)), str(n)[-60:], q.min(0), q.max(0)))
+        for v, n, lo, hi in sorted(R, key=lambda t: -t[0])[:25]: print('x %7.2f..%7.2f  y %7.2f..%7.2f  z %7.2f..%7.2f  %s' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], n))
+        return 0
+    if not cfg: sys.exit('no fit.json in the project folder, see templates/fit.json')
+    return pic(cfg) if a and a[0] == 'pic' else clear(cfg)
+
+
+if __name__ == '__main__': sys.exit(bool(main(sys.argv[1:])))

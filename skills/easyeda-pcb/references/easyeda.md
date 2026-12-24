@@ -1,0 +1,44 @@
+# EasyEDA Pro for agents
+
+## Official sources
+| What | Where |
+|---|---|
+| Guide of EasyEDA for AI agents | https://prodocs.easyeda.com/docs/cli-for-ai.md |
+| API reference | https://prodocs.easyeda.com/en/api/reference/pro-api.html |
+| API guide | https://prodocs.easyeda.com/en/api/guide/ |
+| Versions of the client | https://prodocs.easyeda.com/en/faq/client-version/ |
+| Download | https://easyeda.com/page/download |
+| Help pages | https://prodocs.easyeda.com/en/ |
+
+The installed client is the authority, the web pages can be newer or older than it: `easyeda-pro --help`, `easyeda-pro <command> --help`, `easyeda-pro --search <words>`, `easyeda-pro doc api --search <words>`, `easyeda-pro doc api --class-name PCB_PrimitiveVia --method-name create`, `easyeda-pro doc format` for the file format. Short form: `epcb.py api -s via`, `epcb.py api PCB_PrimitiveVia create`. Look functions up, never guess a name.
+
+## Two ways in
+1. **Command line** (what the scripts use): `easyeda-pro open --path file.eprj3`, `session list`, `invoke --session ID --code-file x.js --args '{…}'`. `epcb.py js x.js '{…}'` does the same with the project ids filled in.
+2. **MCP server** built into the client: `easyeda-pro --mcp stdio`, or `easyeda-pro --mcp http --port 3030`. Good for exploring from an agent that has no shell. For Claude Code: `claude mcp add easyeda -- easyeda-pro --mcp stdio`. Details: `easyeda-pro --mcp --help`. Do not run bulk edits by both ways at the same time.
+
+PowerShell does not capture the output of `easyeda-pro` in a variable; use a pipe, a file through `Start-Process`, or Bash.
+
+## How the API thinks
+- Units mil, y **up**; the scripts convert from mm, y down. Schematic units are 0.01 inch.
+- Layers: 1 top copper, 2 bottom copper, 3/4 silkscreen, 5/6 solder mask, 7/8 paste, 11 board outline, 12 all layers, 15 and up inner copper.
+- Objects have `getState_X()` and `setState_X()`; bulk work is faster with the static `eda.pcb_PrimitiveVia.getAll()` / `create()` / `modify()`.
+- Read `scripts/js/*.js` as working examples: `dump.js` (read everything), `apply.js` (write copper), `sch_page.js` (schematic), `setup.js` (outline, layers, rules).
+
+## Traps
+- `ok: true` means that the code ran, not that it did anything. Return a count and check it, then look.
+- A creation function may return an object whose data appears only after a wait: use `waitForPersistReady`, `waitForAllDocsConsistent`, `waitForDocumentReady`.
+- With the 3D tab in front, PCB edits fail silently. Go back to the PCB tab first (`epcb.py` does).
+- After scripted edits EasyEDA keeps old nets and pad boxes. Save, close and reopen the PCB before you trust the DRC. `push` and `drc` do this.
+- On reload EasyEDA splits, merges and renames tracks. Never keep ids; compare geometry.
+- Two tracks on top of each other count twice in the pair length.
+- Changing pads of a placed part is lost on reload. The footprint would have to be edited, and that needs the owner's yes.
+- Fills and pours need closed polygons. A pour does not exist until it is rebuilt.
+- Fiducials made of pads can write `NaN` into the paste file; draw them as copper fill with a mask opening. `dfm.py` searches the files for it.
+- The DRC is silent about: two pads of the same net touching, a net hanging on a hair of copper, a cut return path, a wrong part value, a missing capacitor, heat. That is what the other checks are for.
+- A rule preset returned by `getRuleConfiguration` has no per-layer tables; load it into the current configuration first, then change that.
+- Region names come back empty: recognise regions by their shape.
+- `createProject` in an empty window writes the file but does not open it.
+- When EasyEDA becomes very slow: save, close only the window you opened yourself, open it again, `epcb.py init`.
+
+## Manners
+Windows the user opened are theirs: do not close or kill them (`session list` shows the origin). Close your own with `easyeda-pro session close --session ID --destroy`. Do not write `.eprj3`, `.epcb2`, `.esch2` files; the client also offers this way, but a mistake there damages the project without a warning. Do not change the user's personal or system libraries. Make a copy of the project before the first edit of a board you did not create.

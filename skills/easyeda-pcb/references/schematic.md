@@ -1,0 +1,38 @@
+# Schematic pages as code
+
+`pages/<name>.py` contains one page. Example:
+
+```python
+from sch_build import part, res, cap
+PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3 V'}], 'parts': [
+    part('U1', 'C5446', 500, 600, {'GND': 'GND', 'Vin': 'VBUS', 'Vout': '3V3'}),       # pins by name ...
+    part('J2', 'C2691448', 900, 600, {'#1': '3V3', '#2': 'SDA', '#3': 'NC', '#4': 'GND'}),   # ... or by number
+    cap('C1', '10u', 420, 500, 'VBUS'), res('R1', '5.1k', 300, 400, 'CC1', 'GND')]}
+```
+
+- `epcb.py pins C5446` first: pin numbers and names exactly as the symbol has them, and the pad numbers of the footprint.
+- `sch_build.py 01_power` builds or rebuilds the page and draws `build/sch/<page>.png`. Open the picture. Any pin you did not mention is an error, so nothing is forgotten silently. `NC` puts a no-connect mark.
+- Units are 0.01 inch, keep x and y on multiples of 10. Leave 100 units around small parts, more around chips, so that net names do not overlap.
+- Values not in the built-in table go into `parts.json`: `{"R": {"4.99k": "C…"}, "C": {…}}`.
+- Net names: `3V3`, `VBUS`, `USB_DP`/`USB_DM`, clocks with `CLK` or `SCK`. The EMC check guesses fast nets from the names. List power rails in `pcb.json` under `power_nets` to get power flags.
+- After a page is rebuilt its parts are new parts: `epcb.py import` puts them outside the board on the top side, so run `epcb.py place placement.json` and `epcb.py netcheck` again. For a small change on a finished board, editing the one part through the API is less work.
+
+## Check before you go on
+
+`epcb.py netlist` writes `build/netlist.txt`. Read it with the datasheets open:
+- Every supply pin has its capacitor, with the value and voltage rating the datasheet asks for **at the working voltage** (a 10 µF 0603 X5R at its rated voltage keeps a third).
+- Every enable, mute, reset, boot and strap pin: what level does it have while the controller is off, in reset, or not programmed yet? This is where boards do strange things on the first day.
+- Every pull-up goes to a rail that is alive whenever the signal is needed, and does not feed an unpowered chip through its protection diodes.
+- Pin tables were compared with the maker's drawing and with any picture the owner sent. The owner's picture outranks your notes.
+- Connectors: pin 1 on the drawing side, mirrored or not, cable type A or B, which side the contacts are on.
+- I2C addresses do not collide. Boot pins of a microcontroller are not loaded by something that pulls them the wrong way.
+
+## Mistakes that were really made
+
+- An IC was added without its input capacitor because it "was only a load switch".
+- An over-voltage cut-off was set with nominal values. With tolerances it tripped at 6.4 V while the thing it protected survives 6.0 V. Calculate lowest, nominal, highest (`calc.py divider`) for the trip level **and** for the level at which it switches on again.
+- A protection FET without reverse-polarity thinking: ask what happens when the battery is plugged in backwards, when it is plugged in while USB is connected, when one of two cells is missing.
+- Everything depended on one microcontroller. If its firmware is missing, can the owner still charge, switch on, switch off? A board must be safe with an empty controller.
+- A crystal with load capacitors taken from another board. `calc.py xtal`.
+- Series resistors were left out of a wide fast bus. They cost nothing in the layout phase and save an EMC redesign.
+- Names on connectors and test pads did not follow a later net change. Check the printed texts at the end.

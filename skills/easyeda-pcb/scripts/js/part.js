@@ -1,0 +1,4 @@
+// args.ids: LCSC numbers, or args.q: search words -> name, footprint, pins of each device as the library has it
+const a = __CLI__.args, d = a.ids ? await eda.lib_Device.getByLcscIds(a.ids) : await eda.lib_Device.search(a.q, undefined, undefined, undefined, a.n || 10, 1);
+const fn = {}; for (const x of d || []) { const f = x.footprint || {}; if (f.uuid && !f.name) try { fn[f.uuid] = (await eda.lib_Footprint.get(f.uuid, f.libraryUuid || x.libraryUuid) || {}).name; } catch (e) {} }
+return (d || []).map(x => { const o = x.otherProperty || {}; return {lcsc: o['Supplier Part'] || x.supplierId || '', name: x.name, mpn: x.manufacturerId || o['Manufacturer Part'] || '', footprint: (x.footprint || {}).name || fn[(x.footprint || {}).uuid] || o['Supplier Footprint'] || '', about: x.description || '', props: a.full ? o : undefined}; });

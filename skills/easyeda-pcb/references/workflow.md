@@ -1,0 +1,60 @@
+# From idea to Gerber
+
+Each stage has a gate. Do not start the next stage while the gate is open: a mistake found one stage later costs about ten times as much work.
+
+## 0. Prepare
+`doctor.py`, then an empty folder for the board. `epcb.py new NAME` creates the project and opens a visible window: the owner likes to watch. `git init` in the folder is worth it, routes and pages are plain text.
+
+## 1. Understand the product
+Write `spec.md` from the template. Settle these before anything else, because each one can overturn a finished layout:
+- What it is, who holds it, how it is powered, the longest run time expected.
+- Outside size, which side carries parts, what sits on or under the board, where cables leave and fold, where fingers and screws go. Ask for a sketch or a photo if it is unclear. If it mounts on something, get the STEP model (`mechanics.md`).
+- Highest voltage and current of every rail, not the typical one.
+- Budget: number of layers, board size under 100 × 100 mm, no options that cost extra.
+- Look at two or three known products of the same kind and note what they do differently and why.
+
+*Gate:* the owner has seen the spec, or told you to decide alone.
+
+## 2. Parts
+Choose with `parts.py stock`. Plenty of stock comes before a small price advantage. Read every datasheet as described in `datasheets.md` and write the facts that decide the design into the spec with page numbers.
+
+*Gate:* every IC has a page of notes: pinout, limits, required external parts, layout advice, states at power-up.
+
+## 3. Power budget
+A table of rails with typical and maximum current, then `calc.py` for dividers, coils, regulators. Decide linear or switching from the heat, not from habit. Check every maximum rating against the highest voltage that can appear: charger maximum, hot-plug ringing, a regulator that fails high.
+
+## 4. Schematic
+One page per function, written as code (`schematic.md`). Look at every page picture. Run `sch_build.py drc` and read `build/netlist.txt` pin by pin against the datasheets.
+
+*Gate:* 0 errors, no net with a single pin, every pin of every IC explained.
+
+## 5. Board setup
+`setup.json`: outline, holes, cut-outs, keep-outs, layer count, rules, net classes, pairs. Get track widths for pairs from `impedance.py find` with the real stack-up. The owner may have to set the stack-up itself in EasyEDA (Layer manager): the API reads it but the factory order decides it.
+
+## 6. Placement
+The part of the job that decides the quality. `routing.md` has the method. Connectors and mechanical parts first, then the chips, then each chip's small parts in the order of importance: input capacitor, coil, crystal, decoupling, the rest.
+
+*Gate:* `epcb.py netcheck` 0 wrong, `dfm.py` no parts touching, a 3D picture looked at, `fit3d.py` clean. Show the owner the 3D picture unless they told you to go on alone.
+
+## 7. Routing
+Block by block: power loops, pairs, fast buses, clocks, audio and sensors, the slow rest, ground vias, planes, stitching. Push and save after every block. Back up the route files before a large change.
+
+*Gate:* DRC 0/0, 0 necks, pairs matched.
+
+## 8. Simulate and check
+`audit.py`, then `sim.json` with the real scenarios (normal, worst, charging, closed case). Look at `overlay.py` pictures. Fix, repeat.
+
+## 9. Review
+At least one honest review by yourself with fresh eyes, starting from the net list and the pictures, not from your memory. When the owner wants a serious product: a review team (`review-team.md`), usually two or three rounds until a round finds nothing important.
+
+## 10. Finish
+Silkscreen labels (`labels.py plan`, look, `apply`), test points for every rail and bus, board name and revision, polarity and warnings where a hand could do damage. Then `epcb.py gerber`, `gerber_check.py`, `fab.py all`, `docs/bringup.md`, `HANDOFF.md`.
+
+## 11. Report
+Short, in the owner's language, with pictures. What works on paper, the limits in plain numbers ("3 A continuous with a small fan, 1.5 A in a closed case"), what is not proven, what the owner has to do next. Ordering and paying is the owner's step.
+
+## Working rhythm
+- Save in EasyEDA and in git at the end of each step. A session can end at any time.
+- Say in one sentence what you are doing when a step takes long.
+- Run offline checks in parallel, EasyEDA calls one after another.
+- When the owner sends a picture or a doubt, take it seriously first and look at the place. On the board this skill comes from, the owner found real faults that all the scripts had missed.

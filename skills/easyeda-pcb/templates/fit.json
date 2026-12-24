@@ -1,0 +1,10 @@
+{"other": "models/the_other_thing.step",
+ "axes": ["x", "y", "z"],
+ "origin": [0, 0, 0],
+ "at": [3.5, 3.5],
+ "gap": 5.0,
+ "face": "bottom",
+ "min": 0.5,
+ "ignore": [],
+ "sections": [["x", 20.0], ["y", 20.0]],
+ "cad_python": ""}

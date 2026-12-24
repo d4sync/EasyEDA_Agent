@@ -1,0 +1,31 @@
+# Current, voltage drop and heat
+
+First the small numbers by `calc.py`, then the real copper by simulation. Both work on the exported Gerber files, so they see the board the factory makes.
+
+## Current: `flow.py`
+Quick look: `flow.py net 5V 3 L1.2 J4.1 J4.3`. For real work write the scenarios into `sim.json` (template). One entry per net along the path, from the connector pin to the load pin, **and the ground on the way back**. The scenario that matters is the worst one the owner will really use, for example full load from an almost empty battery, because the battery current is highest then.
+
+Judge:
+- Drop from connector to load under 2 % of the rail; for 5 V feeding a computer module under about 100 mV in total.
+- Vias: 1.0 A for a 0.30 mm hole, 0.7 A for 0.20 mm. The script also removes the busiest via and solves again: the rest must survive, because one badly plated hole in a thousand is normal.
+- Dense spots (above about 10 A per mm of width) beside a pad are normal when they are shorter than the pad. In the middle of an area they mean a bottleneck. Look at the picture: `epcb.py photo top`, `overlay.py flow full_load top`.
+- Current does not share equally between vias. The first row takes most.
+
+## Heat: `heat.py`
+Losses per part come from you, so the result is as good as your reading of the datasheet:
+- Switching regulator: efficiency curve at your input voltage, output current and temperature. Loss = Pout · (1/η − 1), minus the coil's own part if you list the coil separately.
+- MOSFET and coil: I² · R with R at about 100 °C (roughly 1.3 × the value at 25 °C). Use `tc` 0.0038 with the 25 °C value.
+- Linear regulator: (Vin − Vout) · I. No curve needed and no way around it.
+- `psi_jb` (junction to board) from the thermal table. `RθJA` of the datasheet belongs to a test board, not to yours. Without a value: exposed pad 10, SOT-23 50 to 60, SOIC 35.
+
+Cases: the bench (what the owner will compare with first), and the closed case with everything else that heats it. A closed plastic box of phone size gets about 5 to 8 K warmer inside per watt. That usually limits the product, not the chip.
+
+Judge: chip at least 20 K below its limit in the worst case, plastic connectors and battery below 60 °C, a surface that a hand touches below about 45 °C (metal) or 55 °C (plastic).
+
+`overlay.py heat closed top` draws the result on the real picture of the board. Show it to the owner.
+
+## Improving
+More copper area at the hot pad on the same layer, then vias to the other side and copper there, then the inner planes. Move heat sources apart, keep them away from batteries, crystals and electrolytics. A second small part (two MOSFETs, a larger coil) often beats all copper. A few holes in the case and a small fan are worth more than anything on the board: say so if that is the truth.
+
+## Honesty
+On the board this skill comes from, the general model agreed with a detailed one within 2 % for voltage drop and losses and within about 10 K for heat, where the detailed model also knew the hot computer module below the board. Nothing of that was measured. Say "calculated" and give the assumptions. When somebody asks why the number is higher than on their older board, compare voltages, currents and losses with them instead of defending the number.

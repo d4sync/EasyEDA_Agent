@@ -1,0 +1,2 @@
+{"flow": {"full": [{"net": "VBUS", "amps": 0.25, "from": {"J1.A4B9": 1, "J1.B4A9": 1}, "to": {"U1.3": 1}}, {"net": "3V3", "amps": 0.2, "from": ["U1.2"], "to": {"J2.1": 0.99, "R3.2": 0.01}}, {"net": "GND", "amps": 0.25, "from": ["J2.4"], "to": ["J1.A1B12", "J1.B1A12"]}]},
+ "heat": {"parts": {"U1": {"W": 0.34, "psi_jb": 60, "tc": 0.0}, "D1": {"W": 0.01, "psi_jb": 50}}, "cases": {"bench": {"air": 25, "flow": "full"}, "closed": {"flow": "full", "box_mm": [45, 35, 15], "room": 25, "extra_W": 0.5}}}}
