@@ -1,7 +1,9 @@
 """Does the board fit on, under or inside something else? Real clearances between two STEP models: this board and a computer module, a case, a cooler.
 
   fit3d.py look other.step          size and biggest parts of the other model, to find out how it lies in its own coordinates
-  fit3d.py                          clearance of every part, from fit.json -> table, build/3d/fit_map.png (height left over every place)
+  fit3d.py                          clearance of every part, from fit.json -> table, build/3d/fit_map.png (height left over every place) and
+                                    build/3d/fit_parts.png (the other thing seen from above with this board's parts drawn where they will sit)
+  fit3d.py map                      only draw fit_parts.png again, after a change of "turn", "labels", "highlight" or "title"
   fit3d.py pic                      pictures of both together: build/3d/fit_<view>.png and the sections asked for in fit.json
 Before: `epcb.py step` (writes build/3d/board.step). fit.json:
   {"other": "../models/pi5.step",      model of the thing the board is mounted on, any number of files as a list
@@ -11,8 +13,12 @@ Before: `epcb.py step` (writes build/3d/board.step). fit.json:
    "gap": 15.4,                        distance from that point's height to the face of this board which looks at the other thing
    "face": "bottom",                   side of this board that looks at the other thing
    "min": 0.5,                         clearance you want
-   "ignore": ["J4"],                   parts that touch on purpose (the plug between both)
-   "sections": [["x", 8.0], ["y", 30.0]]}   cuts for the pictures, board coordinates
+   "ignore": ["J4", "BOARD"],          what touches on purpose: the plug between both; "BOARD" when the bare board itself rests on the other thing
+   "sections": [["x", 8.0], ["y", 30.0]],   cuts for the pictures, board coordinates
+   "turn": 180, "labels": [["Fan", 43, 35]], "highlight": ["U8", "Q3"], "title": "..."}      for fit_parts.png: turn the picture like your photo, names of places, parts to stress
+A model that lies differently from the rest gets its own place: "other": [{"file": "a.step", "axes": [...], "origin": [...], "only": "regular expression for names"}, ...].
+An .npz made by step2mesh.py is accepted instead of a .step. No model of a battery, display or case? Describe it with boxes from its datasheet drawing:
+  {"boxes": [["Battery", x0, y0, x1, y1, z0, z1], ...]}   x, y = this board's front-view mm, z = height above the reference height
 Needs a second Python environment because the CAD library is big: `python -m venv cad` and `cad/Scripts/pip install cadquery-ocp vtk pillow numpy scipy shapely`,
 then put "cad_python": "<path to that python>" into fit.json or set the variable EPCB_CAD_PYTHON."""
 import json, math, os, subprocess, sys
@@ -35,21 +41,35 @@ class pcblib:                                                 # the CAD environm
 
 def again(cfg):
     """run in the CAD environment if this one has no CAD library"""
-    try: import OCP; return                                   # noqa
+    try: import OCP; return None                              # noqa
     except ImportError: pass
     py = os.environ.get('EPCB_CAD_PYTHON') or cfg.get('cad_python')
     if not py or os.environ.get('EPCB_CAD'): sys.exit('no CAD library here. ' + __doc__.split('Needs a')[1].join(['Needs a', '']))
-    sys.exit(subprocess.run([py, os.path.abspath(__file__), *sys.argv[1:]], env={**os.environ, 'EPCB_CAD': '1'}).returncode)
+    return subprocess.run([py, os.path.abspath(__file__), *sys.argv[1:]], env={**os.environ, 'EPCB_CAD': '1'}).returncode
 
 
 def meshes(cfg):
     import numpy as np; from step2mesh import convert
     own = pcblib.path('build', '3d', 'board.step')
     if not os.path.exists(own): sys.exit('run `epcb.py step` first')
-    convert(own, own[:-5] + '.npz'); b = np.load(own[:-5] + '.npz'); L = cfg['other'] if isinstance(cfg['other'], list) else [cfg['other']]; O = []
-    ax = {'x': 0, 'y': 1, 'z': 2}; s = [-1 if a[0] == '-' else 1 for a in cfg['axes']]; k = [ax[a[-1]] for a in cfg['axes']]; o = cfg['origin']
+    convert(own, own[:-5] + '.npz'); b = dict(np.load(own[:-5] + '.npz')); L = cfg['other'] if isinstance(cfg['other'], list) else [cfg['other']]; O = []
+    import re
     for f in L:
-        d = pcblib.path('build', '3d', os.path.splitext(os.path.basename(f))[0] + '.npz'); convert(os.path.join(pcblib.root(), f), d); z = np.load(d); T = z['tri']; O.append((np.stack([s[i] * (T[..., k[i]] - o[k[i]]) for i in range(3)], -1), z['rgb'], z['off'], z['names']))
+        if isinstance(f, dict) and 'boxes' in f:
+            V, N, RGB = [], [], []; m = cfg.get('face', 'bottom') != 'bottom'; ax, ay = cfg['at']; TONE = [(150, 160, 170), (176, 186, 196), (120, 132, 146), (196, 190, 176)]
+            for i, (nm, x0, y0, x1, y1, z0, z1) in enumerate(f['boxes']):
+                x0, x1 = sorted((ax - x0, ax - x1) if m else (x0 - ax, x1 - ax)); y0, y1 = sorted((ay - y0, ay - y1)); c = np.array([[x, y, z] for z in (z0, z1) for y in (y0, y1) for x in (x0, x1)], np.float32)
+                V += [c[list(t)] for t in ((0, 2, 1), (1, 2, 3), (4, 5, 6), (5, 7, 6), (0, 1, 4), (1, 5, 4), (2, 6, 3), (3, 6, 7), (0, 4, 2), (2, 4, 6), (1, 3, 5), (3, 7, 5))]; N.append(nm); RGB += [TONE[i % 4]] * 12
+            O.append((np.array(V), np.array(RGB, np.uint8), np.arange(0, len(V) + 1, 12), np.array(N))); continue
+        f = f if isinstance(f, dict) else {'file': f}; axes = f.get('axes', cfg['axes']); o = f.get('origin', cfg['origin']); s = [-1 if a[0] == '-' else 1 for a in axes]; k = ['xyz'.index(a[-1]) for a in axes]; src = os.path.join(pcblib.root(), f['file']); d = src
+        if not src.endswith('.npz'): d = pcblib.path('build', '3d', os.path.splitext(os.path.basename(src))[0] + '.npz'); convert(src, d)
+        z = np.load(d); T, C, off, N = z['tri'], z['rgb'], z['off'], z['names']
+        if f.get('only'):
+            w = [i for i, n in enumerate(N) if re.search(f['only'], str(n))]
+            if not w: sys.exit('no part of %s matches "%s"' % (f['file'], f['only']))
+            m = [np.arange(off[i], off[i + 1]) for i in w]; T, C, off, N = T[np.concatenate(m)], C[np.concatenate(m)], np.cumsum([0] + [len(q) for q in m]), N[w]
+        if np.linalg.det(np.array([[s[r] * (c == k[r]) for c in range(3)] for r in range(3)])) < 0: sys.exit('"axes" %s describe a mirrored model: one of the three directions is wrong' % axes)
+        O.append((np.stack([s[i] * (T[..., k[i]] - o[k[i]]) for i in range(3)], -1), C, off, N))
     n = np.cumsum([0] + [len(q[0]) for q in O]); return b, (np.concatenate([q[0] for q in O]), np.concatenate([q[1] for q in O]), np.concatenate([q[2][:-1] + n[i] for i, q in enumerate(O)] + [[n[-1]]]).astype(int), np.concatenate([q[3] for q in O]))
 
 
@@ -57,7 +77,7 @@ def frame(cfg, b, o):
     """both models in one frame: X right, Y up, Z away from the other thing; Z = 0 is the reference height of the other thing. A board that looks down with its
     top side is turned over, as you would do by hand (left and right change places)."""
     import numpy as np
-    B = b['tri'].astype(np.float32).copy(); names = b['names']; body = max(range(len(names)), key=lambda i: np.ptp(b['tri'][b['off'][i]:b['off'][i + 1]].reshape(-1, 3)[:, :2], axis=0).prod()); q = b['tri'][b['off'][body]:b['off'][body + 1]].reshape(-1, 3); lo, hi = float(q[:, 2].min()), float(q[:, 2].max()); ax, ay = cfg['at']; down = cfg.get('face', 'bottom')
+    B = b['tri'].astype(np.float32).copy(); names = b['names']; body = max((i for i in range(len(names)) if b['off'][i + 1] > b['off'][i]), key=lambda i: np.ptp(b['tri'][b['off'][i]:b['off'][i + 1]].reshape(-1, 3)[:, :2], axis=0).prod()); q = b['tri'][b['off'][body]:b['off'][body + 1]].reshape(-1, 3); lo, hi = float(q[:, 2].min()), float(q[:, 2].max()); ax, ay = cfg['at']; down = cfg.get('face', 'bottom')
     if down == 'bottom': B[..., 2] += cfg['gap'] - lo; off = (ax, -ay)
     else: B[..., 0] *= -1; B[..., 2] = cfg['gap'] + hi - B[..., 2]; off = (-ax, -ay)
     T = o[0] + np.array([off[0], off[1], 0], np.float32); return B, T.astype(np.float32), body, hi - lo
@@ -84,10 +104,47 @@ def clear(cfg):
         lo = heights(B[s], X0, Y0, W, H, -1); d = np.where(np.isfinite(lo) & np.isfinite(top), lo - top, np.inf); k = np.unravel_index(np.argmin(d), d.shape)
         if np.isfinite(d[k]): x, y = k[1] * G + X0, k[0] * G + Y0; R.append((float(d[k]), des, float(top[k]), -x if mirror else x, -y))
     R.sort(); want = cfg.get('min', .5); print('clearance to the other model, smallest first (gap %.2f mm, wanted %.2f mm)' % (cfg['gap'], want)); bad = [r for r in R if r[0] < want]
-    for d, n, h, x, y in R[:max(12, len(bad))]: print('  %-8s %6.2f mm  above something %.2f mm high, at (%.1f, %.1f)%s' % (n, d, h, x, y, '   HITS' if d < 0 else '   TOO CLOSE' if d < want else ''))
-    low = heights(B[keep], X0, Y0, W, H, -1); d = np.where(np.isfinite(low) & np.isfinite(top), low - top, np.nan); im = np.full((H, W, 3), 245, np.uint8); im[np.isfinite(low)] = (205, 225, 205); im[np.isfinite(d)] = (150, 200, 150); im[d < 3] = (250, 215, 120); im[d < want] = (240, 140, 60); im[d < 0] = (200, 20, 30); im = Image.fromarray(im[::-1]).resize((W, H)); g = ImageDraw.Draw(im)
+    for d, n, h, x, y in R[:max(12, len(bad))]: print('  %-8s %6.2f mm  above something %.2f mm high, at (%.1f, %.1f)%s' % (n, d, h, x, y, '   TOUCHES, only right if they shall rest on each other (then put "%s" into "ignore")' % n if abs(d) < .02 else '   HITS' if d < 0 else '   TOO CLOSE' if d < want else ''))
+    low = heights(B[keep], X0, Y0, W, H, -1); d = np.where(np.isfinite(low) & np.isfinite(top), low - top, np.nan); im = np.full((H, W, 3), 245, np.uint8); im[np.isfinite(low)] = (205, 225, 205); im[np.isfinite(d)] = (150, 200, 150); im[d < 3] = (250, 215, 120); im[d < want] = (240, 140, 60); im[d < -.02] = (200, 20, 30); im = Image.fromarray(im[::-1]).resize((W, H)); g = ImageDraw.Draw(im)
     for r in bad[:20]: x = ((-r[3] if mirror else r[3]) - X0) / G; y = H - (-r[4] - Y0) / G; g.ellipse([x - 14, y - 14, x + 14, y + 14], outline=(0, 0, 0), width=3); g.text((x + 17, y - 6), '%s %.2f' % (r[1], r[0]), fill=(0, 0, 0))
+    P = []; near = {n: d for d, n, *_ in R}
+    for i, n in enumerate(b['names']):
+        q = B[b['off'][i]:b['off'][i + 1]].reshape(-1, 3); des = str(n).split('/')[-1].split('=>')[0].split('-')[0]
+        if i != body and len(q) and des and q[:, 2].min() < cfg['gap'] - .05: P.append((des, near.get(des, 99.), *map(float, (q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()))))
+    face = heights(B[b['off'][body]:b['off'][body + 1]], X0, Y0, W, H, 1); np.savez_compressed(pcblib.path('build', '3d', 'fit_data.npz'), top=top, board=np.isfinite(face), X0=X0, Y0=Y0, mirror=mirror, parts=json.dumps(P))
     f = pcblib.path('build', '3d', 'fit_map.png'); im.save(f); print(f, '(red hits, orange below the wanted clearance, yellow below 3 mm, green free)'); print('parts below the wanted clearance:', [r[1] for r in bad] or 'none'); return len(bad)
+
+
+def parts_map(cfg):
+    """the other thing from above as a relief, with this board's parts at their places"""
+    f = pcblib.path('build', '3d', 'fit_data.npz')
+    if not os.path.exists(f): sys.exit('run `fit3d.py` first')
+    import numpy as np, matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+    from matplotlib.patches import Rectangle; from matplotlib.lines import Line2D; from matplotlib.transforms import Affine2D
+    from matplotlib.colors import LinearSegmentedColormap
+    z = np.load(f); M = z['top'].astype(float); M[~np.isfinite(M)] = np.nan; X0, Y0, mirror = float(z['X0']), float(z['Y0']), bool(z['mirror']); H, W = M.shape; E = (X0, X0 + W * G, Y0, Y0 + H * G); lo, hi = np.nanpercentile(M, 2), np.nanmax(M); lo -= .3 * max(hi - lo, 1); F = np.nan_to_num(M, nan=lo - 1); gy, gx = np.gradient(np.clip(F, lo - 1, hi)); want = cfg.get('min', .5)
+    turn = cfg.get('turn', 0) % 360; w, h = (W, H) if turn % 180 == 0 else (H, W); fig, a = plt.subplots(figsize=(13, 13 * h / w + 1.3), dpi=110); t = Affine2D().rotate_deg_around((E[0] + E[1]) / 2, (E[2] + E[3]) / 2, turn) + a.transData
+    a.imshow(M, extent=E, origin='lower', cmap=LinearSegmentedColormap.from_list('g', ['#ffffff', '#e3e6e8', '#aab2b8', '#7d878f']), vmin=lo, vmax=hi, interpolation='nearest', transform=t); sh = np.clip(.6 * (gy - gx), -.5, .5); a.imshow(np.dstack([np.where(sh > 0, 1., 0.)] * 3 + [np.abs(sh) * np.isfinite(M)]), extent=E, origin='lower', interpolation='nearest', transform=t)
+    a.contour(np.linspace(E[0], E[1], W), np.linspace(E[2], E[3], H), z['board'], [.5], colors='#111111', linewidths=1.4, transform=t); hl = set(cfg.get('highlight', [])); C = {'hit': '#c81e2c', 'near': '#d9730d', 'mark': '#1d4ed8', 'ok': '#0f766e'}; seen = set(); tx = []
+    for d, c, x0, y0, x1, y1 in json.loads(str(z['parts'])):
+        if d in cfg.get('ignore', []): k = 'ok'
+        else: k = 'hit' if c < -.02 else 'near' if c < want else 'mark' if d in hl else 'ok'
+        seen.add(k); a.add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fc=C[k], ec='white', lw=.5, alpha=.88, transform=t)); s = min(x1 - x0, y1 - y0)
+        if k in ('hit', 'near') or s > 3.5: tx.append((k not in ('hit', 'near'), -s, d if k in ('ok', 'mark') else '%s %.2f mm' % (d, c), (x0 + x1) / 2, (y0 + y1) / 2, k))
+    R = Affine2D().rotate_deg_around((E[0] + E[1]) / 2, (E[2] + E[3]) / 2, turn); used = []; mm = (w * G) / 92.                       # text size in mm at this scale
+    for _, _, s, x, y, k in sorted(tx)[:60]:
+        x, y = R.transform((x, y)); wd = len(s) * .64 * mm + 1.; free = lambda u, v: all(abs(u - p) > (wd + q) / 2 or abs(v - r) > 1.9 * mm for p, r, q in used)
+        if k in ('ok', 'mark'):
+            if free(x, y): used.append((x, y, wd)); a.text(x, y, s, fontsize=9, ha='center', va='center', color='white')
+            continue
+        for e in (2.6, -2.6, 4.8, -4.8, 7., -7., 9.2, -9.2, 11.4, -11.4):                  # beside the part, so that the red spot stays visible
+            if free(x, y + e * mm): break
+        used.append((x, y + e * mm, wd)); a.plot([x, x], [y, y + e * mm], color=C[k], lw=1); a.text(x, y + e * mm, s, fontsize=9, ha='center', va='center', color='#111', bbox=dict(fc='white', ec=C[k], pad=1.5))
+    for s, x, y in cfg.get('labels', []): x, y = R.transform((-x if mirror else x, -y)); a.text(x, y, s, fontsize=13, ha='center', va='center', weight='bold', color='#111', bbox=dict(fc='white', ec='none', alpha=.85, pad=2))
+    q = R.transform([(E[0], E[2]), (E[1], E[2]), (E[0], E[3]), (E[1], E[3])]); a.set_xlim(q[:, 0].min(), q[:, 0].max()); a.set_ylim(q[:, 1].min(), q[:, 1].max()); a.set_aspect('equal'); a.axis('off'); P = [p for p in json.loads(str(z['parts'])) if p[0] not in cfg.get('ignore', []) and p[1] < 90]; m = min(P, key=lambda p: p[1]) if P else None
+    a.set_title(cfg.get('title') or 'Parts of this board over the other model, seen from above' + ('' if not m else '\nsmallest clearance %.2f mm at %s, calculated from the 3D models' % (m[1], m[0])), loc='left', fontsize=14, weight='bold')
+    L = [Line2D([], [], marker='s', ls='', ms=11, color=C[k], label=n) for k, n in (('hit', 'hits'), ('near', 'closer than %.2f mm' % want), ('mark', 'highlighted'), ('ok', 'free')) if k in seen] + [Line2D([], [], color='#111111', label='edge of this board')]; a.legend(handles=L, loc='upper center', bbox_to_anchor=(.5, 0), ncol=5, frameon=False, fontsize=12)
+    f = pcblib.path('build', '3d', 'fit_parts.png'); fig.savefig(f, bbox_inches='tight'); plt.close(fig); print(f); return 0
 
 
 def pic(cfg):
@@ -114,7 +171,11 @@ def pic(cfg):
 
 def main(a):
     if a and a[0] in ('-h', '--help'): return print(__doc__)
-    f = os.path.join(pcblib.root(), 'fit.json'); cfg = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; again(cfg); import numpy as np
+    f = os.path.join(pcblib.root(), 'fit.json'); cfg = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}
+    if a and a[0] == 'map': return parts_map(cfg)
+    code = again(cfg)
+    if code is not None: return parts_map(cfg) or code if not a and code in (0, 1) else code      # the CAD environment did the measuring, the drawing is done here
+    import numpy as np
     if a and a[0] == 'look':
         from step2mesh import convert
         d = pcblib.path('build', '3d', os.path.splitext(os.path.basename(a[1]))[0] + '.npz'); convert(os.path.abspath(a[1]), d); z = np.load(d); R = []
@@ -124,7 +185,10 @@ def main(a):
         for v, n, lo, hi in sorted(R, key=lambda t: -t[0])[:25]: print('x %7.2f..%7.2f  y %7.2f..%7.2f  z %7.2f..%7.2f  %s' % (lo[0], hi[0], lo[1], hi[1], lo[2], hi[2], n))
         return 0
     if not cfg: sys.exit('no fit.json in the project folder, see templates/fit.json')
-    return pic(cfg) if a and a[0] == 'pic' else clear(cfg)
+    if a and a[0] == 'pic': return pic(cfg)
+    bad = clear(cfg)
+    if not os.environ.get('EPCB_CAD'): parts_map(cfg)
+    return bad
 
 
 if __name__ == '__main__': sys.exit(bool(main(sys.argv[1:])))
