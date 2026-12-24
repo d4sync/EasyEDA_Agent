@@ -33,7 +33,7 @@ def main(a):
     if here('build', 'netlist.json'): J.append(('stock', ['parts.py', 'bom']))
     sim = json.load(open(os.path.join(pcblib.root(), 'sim.json'), encoding='utf-8')) if here('sim.json') else {}
     if sim.get('flow'): J.append(('current', ['flow.py']))
-    if here('fit.json') and here('build', '3d', 'board.step'): J.append(('fit', ['fit3d.py']))
+    if here('fit.json') and (here('build', '3d', 'board.step') or here('build', '3d', 'board.npz')): J.append(('fit', ['fit3d.py']))
     with ThreadPoolExecutor(3) as ex: R += list(ex.map(lambda j: run(*j), J))
     if sim.get('heat'): R.append(run('heat', ['heat.py']))            # uses the copper losses of `current`
     S = ['# Audit of %s, %s' % (pcblib.config().get('name'), time.strftime('%Y-%m-%d %H:%M')), '', '| check | result | last line | details |', '|---|---|---|---|'] + ['| %s | %s | %s | build/audit/%s.txt |' % (n, 'ok' if c == 'ok' else '**%s**' % c, t.replace('|', '/'), n) for n, c, _, t in R]; todo = [k for k, f in (('current and heat: sim.json is missing', 'sim.json'), ('mechanical fit: fit.json is missing', 'fit.json')) if not here(f)]

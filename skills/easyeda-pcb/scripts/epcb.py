@@ -104,16 +104,16 @@ def setup(file):
         if 'rect' in o: x0, y0, x1, y1 = o['rect']; return ['R', x0 * K, -y0 * K, (x1 - x0) * K, (y1 - y0) * K, 0, o.get('r', 0) * K]
         if 'circle' in o: x, y, r = o['circle']; return ['CIRCLE', x * K, -y * K, r * K]
         q = o['points']; return [q[0][0] * K, -q[0][1] * K, 'L'] + [v for x, y in q[1:] + q[:1] for v in (x * K, -y * K)]
-    D = defaultdict(list); A = {'del': D, 'layers': c.get('layers', 2)}; n = A['layers']; box = lambda s: [round(v, 1) for v in pcblib.eda_poly(s).bounds]
+    D = defaultdict(list); A = {'del': D, 'layers': c.get('layers', 2)}; n = A['layers']; box = lambda s: pcblib.eda_poly(s).bounds; near = lambda s, M: any(max(abs(u - v) for u, v in zip(box(s), m)) < .06 for m in M)
     if c.get('outline'):
         A['outline'] = [src(c['outline'])]; mine = [box(s) for s in last.get('outline', [])]; other = [r[0] for r in b['line'] + b['arc'] if r[2] == 11]
-        old = [i for i, s in zip(b['outline_id'], b['outline']) if box(s) in mine]
+        old = [i for i, s in zip(b['outline_id'], b['outline']) if near(s, mine)]
         if len(old) < len(b['outline']) or other: sys.exit('the board has an outline that this tool did not draw; delete it in EasyEDA first or leave "outline" out of ' + file)
         D['poly'] = old
     names = {h[0] for h in c.get('holes', [])} | set(last.get('holes', [])); D['pad'] = [p[14] for p in b['pad'] if not p[0] and p[1] in names]
     A['holes'] = [[m, x * K, -y * K, h * K, d * K, net, d > h + .01] for m, x, y, h, d, net in c.get('holes', [])]
-    A['cuts'] = [src(o) for o in c.get('cuts', [])]; mine = [box(s) for s in last.get('cuts', [])]; D['fill'] = [r[0] for r in b['fill'] if r[2] == 12 and box(r[3]) in mine]
-    mine = [box(s) for s in last.get('keepouts', [])]; D['region'] = [r[0] for r in b['region'] if box(r[2]) in mine]; ids = {'L1': 1, 'L%d' % n: 2, 'all': 12, **{'L%d' % (i + 2): 15 + i for i in range(n - 2)}}; NO = {'part': 2, 'track': 5, 'fill': 6, 'pour': 7}
+    A['cuts'] = [src(o) for o in c.get('cuts', [])]; mine = [box(s) for s in last.get('cuts', [])]; D['fill'] = [r[0] for r in b['fill'] if r[2] == 12 and near(r[3], mine)]
+    mine = [box(s) for s in last.get('keepouts', [])]; D['region'] = [r[0] for r in b['region'] if near(r[2], mine)]; ids = {'L1': 1, 'L%d' % n: 2, 'all': 12, **{'L%d' % (i + 2): 15 + i for i in range(n - 2)}}; NO = {'part': 2, 'track': 5, 'fill': 6, 'pour': 7}
     A['keepouts'] = [[k['name'], ids[l], src(k), [NO[t] for t in k['no']]] for k in c.get('keepouts', []) for l in k.get('layers', ['all'])]
     R = {**({'via': {'sig': [.30, .60], 'pwr': [.40, .80]}, 'fab_via': {'min_hole': .30, 'min_pad': .50}, 'track_track': .15} if n == 2 else {}), **pc.get('rules', {}), **c.get('rules', {})}; full = {**pcblib.DEFAULT_RULES, **R}
     cls = c.get('classes', {}); full['net_rules'] = R['net_rules'] = [{'match': '^(%s)$' % '|'.join(map(re.escape, v['nets'])), 'track': v.get('track_gap', 0), 'other': v.get('other_gap', 0)} for v in cls.values() if v.get('track_gap') or v.get('other_gap')]
@@ -166,6 +166,7 @@ def design():
             elif k == 'F': d['fill'].append([net, L, [list(p) for p in g]])
             elif k == 'P': d['pour'].append([net, L, [list(p) for p in g], w, x, R['pour_clearance']])
             elif k == 'D': d['pad'].append([net, L, *g, w])
+    for p in d['pour']: p[3] = 1 + sorted({q[3] for q in d['pour'] if q[1] == p[1]}).index(p[3])
     return d
 
 
@@ -198,12 +199,13 @@ def plan(board):
         elif n is not None or any(vm(o, v) for o in at(ocell, v)): dele['via'].append(i)
         else: kept.append('via %s (%.2f,%.2f)' % tuple(v[:3]))
     done = [D['via'][n] for n in seen]; add['via'] = [v for n, v in enumerate(D['via']) if n not in seen and not any(vm(v, o) for o in [D['via'][m] for m in at(cell, v) if m in seen])]
+    rank = lambda row: 1 + sorted({q[4] for q in board['pour'] if q[2] == row[2]}).index(row[4])      # the order counts, EasyEDA chooses the numbers itself
     for k in ('fill', 'pour'):
         left = [(r, key(r[2])) for r in D[k]]; prev = [(r[0], r[1], key(r[2])) for r in old[k]]
         for row in board[k]:
             i, net, L, q = row[:4]
             if L not in copper: continue
-            q = key(pcblib.eda_points(q[0] if q and isinstance(q[0], list) else q)); h = next((t for t in left if t[0][:2] == [net, L] and same(t[1], q) and (k == 'fill' or t[0][3] == row[4])), None)
+            q = key(pcblib.eda_points(q[0] if q and isinstance(q[0], list) else q)); h = next((t for t in left if t[0][:2] == [net, L] and same(t[1], q) and (k == 'fill' or t[0][3] == rank(row))), None)
             if h: left.remove(h)
             elif any(o[:2] == (net, L) and same(o[2], q) for o in prev): dele[k].append(i)
             else: kept.append('%s %s layer %s near (%.1f,%.1f)' % (k, net, L, *q[0]))

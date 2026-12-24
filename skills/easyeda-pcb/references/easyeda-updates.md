@@ -2,6 +2,8 @@
 
 EasyEDA Pro is updated often, sometimes with changed function names, formats or behaviour. These tools were tested with the version named in `epcb.py` (`TESTED`). Another version usually works. This page is how to find out and how to adapt.
 
+**Tools or EasyEDA?** `selftest.py` runs every offline tool on a stored board, without EasyEDA. If it passes and a step still fails, the interface to EasyEDA has changed: continue here. If it fails, repair that script first.
+
 ## Every time you open a project
 `python $S/epcb.py compat` prints the running version and checks that every API function the scripts use still exists.
 

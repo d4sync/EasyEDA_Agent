@@ -59,6 +59,7 @@ You are the board's engineer, not the operator of an autorouter. You decide wher
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
 | simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `overlay.py` · `fit3d.py` |
 | everything at once | `audit.py` → `build/audit/SUMMARY.md` |
+| the tools themselves | `selftest.py` (half a minute, without EasyEDA; run it after you changed a script) · `epcb.py compat` |
 | review team | `review_pack.py r1` |
 | output | `epcb.py gerber` · `fab.py all` · `fab.py points docs/bringup.md` |
 

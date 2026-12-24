@@ -10,6 +10,7 @@ parts   W = loss at 25 C junction temperature, take it from the curves of the da
 cases   air = temperature of the air around the board. Or box_mm + room: a closed plastic case whose inside temperature is calculated,
         wall_k/wall_mm (default 0.2/2), air_lps = litres per second blown through, extra_W = other heat in the case (battery, computer module)
         top_gap / bottom_gap (mm) = still air between that side and a cover, display or battery at temperature top_T / bottom_T
+        W = {"U1": 0.2} = other part losses in this case only
         flow = scenario of flow.py whose copper loss is added; scale = factor on all part losses; film = factor on convection (0.7 pessimistic)"""
 import json, math, os, sys, time
 import numpy as np, scipy.sparse as sp
@@ -124,7 +125,8 @@ def main(a):
         for q in rec[::3] + rec[-1:]: print('%5d s ' % q[0] + ' '.join('%7.0f' % v for v in q[1:]))
         json.dump({'names': names, 'rows': rec, 'final': hot}, open(pcblib.path('build', 'sim', 'step_%s.json' % a[1]), 'w')); return 0
     for n in a or H['cases']:
-        t, r, e, W, out = steady(m, H['cases'][n], parts); bad += show(n, m, t, r, e, W, out, parts); f = pcblib.path('build', 'sim', 'heat_%s.npz' % n); np.savez_compressed(f, t=t.astype(np.float32), board=m.board, g=m.g, X0=C.X0, Y0=C.Y0, air=e['air'], parts=json.dumps(r)); print('   %.0f s -> %s' % (time.time() - t0, f))
+        case = dict(H['cases'][n]); own = case.pop('W', {}); pp = {d: {**p, 'W': own.get(d, p['W'])} for d, p in parts.items()}
+        t, r, e, W, out = steady(m, case, pp); bad += show(n, m, t, r, e, W, out, pp); f = pcblib.path('build', 'sim', 'heat_%s.npz' % n); np.savez_compressed(f, t=t.astype(np.float32), board=m.board, g=m.g, X0=C.X0, Y0=C.Y0, air=e['air'], parts=json.dumps(r)); print('   %.0f s -> %s' % (time.time() - t0, f))
     print('Estimate from datasheet losses, not a measurement. Say so when you report it.'); return bad > 0
 
 

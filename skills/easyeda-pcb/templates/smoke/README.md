@@ -2,7 +2,9 @@
 
 A tiny finished board (USB-C, 3.3 V regulator, LED, header, 40 × 30 mm, 4 layers). Two uses: a complete example of every file format, and the test of the tools after EasyEDA was updated.
 
-Copy this folder to an empty place outside the skill, then, with `S` = the skill's `scripts` folder:
+`finished/` holds the results of the last good run (net list, board dump, Gerbers, picture, 3D mesh). `selftest.py` uses it to test all offline tools without EasyEDA.
+
+For the test with EasyEDA: copy this folder to an empty place outside the skill, then, with `S` = the skill's `scripts` folder:
 
 ```bash
 python $S/epcb.py new smoke_test && python $S/epcb.py compat

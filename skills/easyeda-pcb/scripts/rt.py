@@ -19,6 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pcblib
 if __name__ == '__main__': sys.modules['rt'] = sys.modules['__main__']      # block files import this same module
 _B = None
+ACUTE = []        # collected, so that one run names all of them
 
 
 def board():
@@ -38,7 +39,7 @@ def chamfer(pts, cmax):
     for a, b, c in zip(pts, pts[1:], pts[2:]):
         lu, lv = math.dist(a, b), math.dist(b, c); cs = ((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1])) / lu / lv; ang = math.degrees(math.acos(max(-1, min(1, cs))))
         if ang <= 46: out.append(b); continue
-        if ang > 91: raise ValueError('acute turn (%.0f deg) at (%.2f, %.2f)' % (ang, *b))
+        if ang > 91: ACUTE.append('acute turn (%.0f deg) at (%.2f, %.2f)' % (ang, *b)); out.append(b); continue
         k = min(cmax, .45 * lu, .45 * lv); out += [(round(b[0] + (a[0] - b[0]) / lu * k, 4), round(b[1] + (a[1] - b[1]) / lu * k, 4)), (round(b[0] + (c[0] - b[0]) / lv * k, 4), round(b[1] + (c[1] - b[1]) / lv * k, 4))]
     return out + pts[-1:]
 
@@ -48,7 +49,7 @@ class Block:
 
     def T(self, net, layer, w, pts, chamfer=True):
         """track; turns above 45 degrees are chamfered (chamfer=<mm> for a smaller cut near pads, False for none)"""
-        q = [tuple(map(float, p)) for p in pts]; q = globals()['chamfer'](q, 1.0 if chamfer is True else float(chamfer)) if chamfer else q
+        q = [tuple(map(float, p)) for p in pts]; n = len(ACUTE); q = globals()['chamfer'](q, 1.0 if chamfer is True else float(chamfer)) if chamfer else q; ACUTE[n:] = ['%s %s: %s' % (net, layer, m) for m in ACUTE[n:]]
         self.items += [('T', net, board().ids[layer], float(w), a, b) for a, b in zip(q, q[1:])]
 
     def V(self, net, x, y, kind='sig'):
@@ -70,10 +71,19 @@ class Block:
         self.items.append(('D', net, board().ids[layer] if layer else 2, float(d), (float(x), float(y)), None))
 
 
+def block(n):
+    try: b = importlib.import_module(n).build()
+    except KeyError as e:
+        if str(e).strip("'") in ('L%d' % i for i in range(1, 33)): sys.exit('routes/%s.py draws on layer %s, but this board has %s (build/board.json). Change "layers" in setup.json and run `epcb.py setup`, or change the route' % (n, e, ', '.join(board().names[i] for i in board().layer_ids)))
+        raise
+    b.name = n; return b
+
+
 def load_blocks():
     d = pcblib.path('routes', 'ORDER'); sys.path.insert(0, os.path.dirname(d)); out = []
     if not os.path.exists(d): sys.exit('no routes/ORDER (use --board to check the copper that is on the board)')
-    for n in [l.strip() for l in open(d, encoding='utf-8') if l.strip() and l[0] != '#']: b = importlib.import_module(n).build(); b.name = n; out.append(b)
+    for n in [l.strip() for l in open(d, encoding='utf-8') if l.strip() and l[0] != '#']: out.append(block(n))
+    if ACUTE: sys.exit('\n'.join(ACUTE))
     return out
 
 
@@ -234,7 +244,10 @@ def main(a):
                 w, h = min(c[7], e[7]) - max(c[5], e[5]), min(c[8], e[8]) - max(c[6], e[6])
                 if c[1] == e[1] and w > .05 and h > .05 and (len(a) == 1 or c[0] in a or e[0] in a): n += 1; g = min((u.distance(v) for u in G[c[0]] for v in G[e[0]]), default=9); print('OVERLAP %s / %s: %.2f x %.2f mm at (%.1f, %.1f), nearest pads %.2f mm apart%s' % (c[0], e[0], w, h, max(c[5], e[5]) + w / 2, max(c[6], e[6]) + h / 2, g, '   TOO CLOSE' if g < .2 else ''))
         print('%d parts, %d overlapping outlines (the box round pads and silkscreen; an L-shaped part may have a free corner, so look)' % (len(C), n)); return n > 0
-    if not real and a[0] in ('img', 'check') and not os.path.exists(os.path.join(pcblib.root(), 'routes', 'ORDER')): real = True; print('nothing routed yet: this is the live board'); blocks = [] if real else load_blocks()
+    if not real and a[0] in ('img', 'check') and not os.path.exists(os.path.join(pcblib.root(), 'routes', 'ORDER')): real = True; print('nothing routed yet: this is the live board')
+    blocks = [] if real else load_blocks()
+    if not real and os.path.exists(pcblib.path('build', 'pushed.json')):                    # test pads of an earlier push are drawn from routes/, or a moved one counts twice
+        old = json.load(open(pcblib.path('build', 'pushed.json'))).get('pad', []); B.pads = [p for p in B.pads if p[0] or not any(p[3] == o[1] and math.dist(p[5][4:6], o[2:4]) < .02 for o in old)]
     items = [('board', i) for i in B.copper()] if real else [(b.name, i) for b in blocks for i in b.items]; cu = Copper(items, B); cmd, a = a[0], a[1:]
     if cmd == 'check':
         bad = cu.spacing(set(a)); scope = {i[1] for bn, i in items if bn in a} if a else set(cu.nets()); op = 0

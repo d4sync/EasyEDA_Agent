@@ -1,0 +1,25 @@
+{
+ "name": "smoke_test_b",
+ "rules": {
+  "clearance": 0.15,
+  "net_rules": [
+   {
+    "match": "^(USB_DP|USB_DM)$",
+    "track": 0.3,
+    "other": 0.2
+   }
+  ]
+ },
+ "power_nets": [
+  "VBUS",
+  "3V3"
+ ],
+ "esd": [
+  {
+   "net": "VBUS",
+   "connector": "J1.A4B9",
+   "clamp": "C1.2",
+   "chip": "U1.3"
+  }
+ ]
+}

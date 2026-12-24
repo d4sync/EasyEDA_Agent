@@ -39,8 +39,16 @@ class pcblib:                                                 # the CAD environm
     def path(*p): q = os.path.join(pcblib.root(), *p); os.makedirs(os.path.dirname(q), exist_ok=True); return q
 
 
+def converted(cfg):
+    """is every STEP file already translated? Then no CAD library is needed"""
+    d = os.path.join(pcblib.root(), 'build', '3d'); new = lambda s, n: os.path.exists(n) and (not os.path.exists(s) or os.path.getmtime(n) > os.path.getmtime(s))
+    L = cfg.get('other') or []; F = [f['file'] if isinstance(f, dict) else f for f in (L if isinstance(L, list) else [L]) if not (isinstance(f, dict) and 'boxes' in f)]
+    return new(os.path.join(d, 'board.step'), os.path.join(d, 'board.npz')) and all(f.endswith('.npz') or new(os.path.join(pcblib.root(), f), os.path.join(d, os.path.splitext(os.path.basename(f))[0] + '.npz')) for f in F)
+
+
 def again(cfg):
     """run in the CAD environment if this one has no CAD library"""
+    if len(sys.argv) < 2 and cfg and converted(cfg): return None
     try: import OCP; return None                              # noqa
     except ImportError: pass
     py = os.environ.get('EPCB_CAD_PYTHON') or cfg.get('cad_python')
@@ -51,8 +59,9 @@ def again(cfg):
 def meshes(cfg):
     import numpy as np; from step2mesh import convert
     own = pcblib.path('build', '3d', 'board.step')
-    if not os.path.exists(own): sys.exit('run `epcb.py step` first')
-    convert(own, own[:-5] + '.npz'); b = dict(np.load(own[:-5] + '.npz')); L = cfg['other'] if isinstance(cfg['other'], list) else [cfg['other']]; O = []
+    if os.path.exists(own): convert(own, own[:-5] + '.npz')
+    elif not os.path.exists(own[:-5] + '.npz'): sys.exit('run `epcb.py step` first')
+    b = dict(np.load(own[:-5] + '.npz')); L = cfg['other'] if isinstance(cfg['other'], list) else [cfg['other']]; O = []
     import re
     for f in L:
         if isinstance(f, dict) and 'boxes' in f:
