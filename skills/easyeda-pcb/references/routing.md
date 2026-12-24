@@ -12,7 +12,7 @@ Write `placement.json`: `[["U1", 18.5, 12, 0, "top"], …]`, then `epcb.py place
 8. Turn parts so that their tracks do not cross. Ten minutes of turning saves hours of routing.
 9. Space for a hand and an iron: rows of small parts at least 0.3 mm between pads of neighbours, more beside tall parts.
 
-Then ask of every group: what would I be ashamed of in a review? Check `dfm.py` (EasyEDA's DRC stays silent when two pads of the same net touch) and look at the 3D picture.
+Then ask of every group: what would I be ashamed of in a review? `rt.py parts` lists sizes and overlapping outlines, `rt.py check` pads that touch (EasyEDA's DRC stays silent when they carry the same net), `rt.py img` shows pins and nets while you plan the turns, `epcb.py shot3d` the bodies. All of them work before anything is routed.
 
 ## Writing copper
 `routes/<block>.py`, listed in `routes/ORDER`:

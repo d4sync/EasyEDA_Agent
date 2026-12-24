@@ -34,7 +34,7 @@ One page per function, written as code (`schematic.md`). Look at every page pict
 ## 6. Placement
 The part of the job that decides the quality. `routing.md` has the method. Connectors and mechanical parts first, then the chips, then each chip's small parts in the order of importance: input capacitor, coil, crystal, decoupling, the rest.
 
-*Gate:* `epcb.py netcheck` 0 wrong, `dfm.py` no parts touching, a 3D picture looked at, `fit3d.py` clean. Show the owner the 3D picture unless they told you to go on alone.
+*Gate:* `epcb.py netcheck` 0 wrong, `rt.py parts` and `rt.py check` without overlaps, a 3D picture looked at, `fit3d.py` clean. Show the owner the 3D picture unless they told you to go on alone.
 
 ## 7. Routing
 Block by block: power loops, pairs, fast buses, clocks, audio and sensors, the slow rest, ground vias, planes, stitching. Push and save after every block. Back up the route files before a large change.

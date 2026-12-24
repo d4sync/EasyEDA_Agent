@@ -60,7 +60,7 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
   1. From the display's drawing: is pin 1 left or right when you look at the picture side with the cable pointing down? On which side of the cable are the bare contacts there?
   2. Fold the cable the way it will lie in the product. A fold to the back mirrors it: seen from the back of the board, left and right change places, and contacts that faced the back of the display now face away from the board.
   3. From the connector's drawing: pin 1, and whether its contacts touch the cable from below (bottom contact) or above (top contact).
-  4. Write the table display pin → connector pin. With n pins it is either `k` or `n + 1 − k`. Then check the length: tail minus bend minus insertion depth must reach the connector.
+  4. Write the table display pin → connector pin. With n pins it is either `k` or `n + 1 − k`. Then check the length, because it decides where the connector goes: a fold round the edge of the board uses about 1.6 × the distance between the two layers of cable (board, display back and air between them), plus the insertion depth of the connector, plus 1 mm to spare. Example: 3 mm between the layers use 4.7 mm of cable.
   5. Say in the bring-up document how to test it before the display is plugged in: supply and ground at the named connector pins.
   In doubt take a connector with contacts on both sides, but the order of the pins is still yours.
 - Backlight: LED current and voltage from the display's sheet, driver or resistor for it, PWM pin low at reset.
