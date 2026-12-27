@@ -64,7 +64,9 @@ def eda_poly(p):
 
 def outline(d):
     """board shape from the outline layer: polylines, or loose lines and arcs that close; an area inside another one is an opening"""
-    L = [Polygon(eda_points(o)).buffer(0) for o in d['outline']]; seg = [LineString([r[3:5], r[5:7]]) for r in d['line'] if r[2] == 11 and r[3:5] != r[5:7]]
+    P = [eda_points(o) for o in d['outline']]; shut = lambda q: len(q) > 3 and math.dist(q[0], q[-1]) < .01                                     # an outline drawn by hand is often a chain of open pieces
+    L = [Polygon(q).buffer(0) for q in P if shut(q) or (len(P) == 1 and len(q) > 2)]; seg = [LineString(q) for q in P if not shut(q) and len(P) > 1 and len(q) > 1]
+    seg += [LineString([r[3:5], r[5:7]]) for r in d['line'] if r[2] == 11 and r[3:5] != r[5:7]]
     for r in d['arc']:
         if r[2] == 11: seg.append(LineString([r[3:5]] + [(x, y) for x, y in eda_points([r[3] / .0254, -r[4] / .0254, 'ARC', r[8], r[5] / .0254, -r[6] / .0254])[1:]]))
     if seg: L += [Polygon(q.exterior) for q in polygonize(set_precision(unary_union(seg), .002))]

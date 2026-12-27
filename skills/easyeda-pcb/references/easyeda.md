@@ -12,6 +12,8 @@
 
 The installed client is the authority, the web pages can be newer or older than it: `easyeda-pro --help`, `easyeda-pro <command> --help`, `easyeda-pro --search <words>`, `easyeda-pro doc api --search <words>`, `easyeda-pro doc api --class-name PCB_PrimitiveVia --method-name create`, `easyeda-pro doc format` for the file format. Short form: `epcb.py api -s via`, `epcb.py api PCB_PrimitiveVia create`. Look functions up, never guess a name.
 
+**Skills of the maker** (https://github.com/easyeda, read the licence of each): `easyeda-schematic-review` (Apache-2.0) is used by `sch_review.py`; `easyeda-cli` (Apache-2.0) explains the command line and its source interface; `easyeda-enhanced-pcb-skill` (Apache-2.0) has rules for the look of tracks, some of them are in `routing.md`. They change often: after an update of EasyEDA look whether they know something new.
+
 ## Two ways in
 1. **Command line** (what the scripts use): `easyeda-pro open --path file.eprj3`, `session list`, `invoke --session ID --code-file x.js --args '{…}'`. `epcb.py js x.js '{…}'` does the same with the project ids filled in.
 2. **MCP server** built into the client: `easyeda-pro --mcp stdio`, or `easyeda-pro --mcp http --port 3030`. Good for exploring from an agent that has no shell. For Claude Code: `claude mcp add easyeda -- easyeda-pro --mcp stdio`. Details: `easyeda-pro --mcp --help`. Do not run bulk edits by both ways at the same time.
@@ -26,6 +28,8 @@ PowerShell does not capture the output of `easyeda-pro` in a variable; use a pip
 
 ## Traps
 - `ok: true` means that the code ran, not that it did anything. Return a count and check it, then look.
+- The time limit of `invoke` stops the waiting, not the code: it may still be writing. Look at the board before you repeat a call.
+- One answer holds 8 MB at most (`RESULT_TOO_LARGE`): fetch files in slices, `epcb.grab()`. What a snippet puts on `globalThis` is still there in the next call.
 - A creation function may return an object whose data appears only after a wait: use `waitForPersistReady`, `waitForAllDocsConsistent`, `waitForDocumentReady`.
 - With the 3D tab in front, PCB edits fail silently. Go back to the PCB tab first (`epcb.py` does).
 - After scripted edits EasyEDA keeps old nets and pad boxes. Save, close and reopen the PCB before you trust the DRC. `push` and `drc` do this.

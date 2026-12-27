@@ -7,6 +7,7 @@
   up                     after a break or a restart: find the window of this project again, or open the project
   js <file.js> [json|@file]   run a snippet; args are in __CLI__.args, config values are added as project, pcb, schematic
   part C1234 ... | part -s words     look parts up in the library (LCSC number, name, footprint)
+  find [--stock] [-n 4] "words" "words" ...     many searches in one call, a line per search; --stock asks LCSC as well. For the parts of a whole block at once
   pins C1234 ...         symbol pins (number, name) and footprint pads of library parts, read this before writing a schematic page
   compat                 is this EasyEDA version the one the tools were tested with, and does every function they use still exist
   api [Class [method]] | api -s words      EasyEDA API reference, short form
@@ -19,6 +20,9 @@
   plan                   what a push would delete and create (reads the board, changes nothing)
   push                   make the board's copper equal to routes/, reload, compare again, run DRC, save
   drc                    reload the board and run EasyEDA's DRC
+  extras [ibom]          build/fab/: IPC-D-356 net list; with `ibom` also the interactive BOM, a page for soldering and repair (about 60 MB)
+  stackup                the physical layers as EasyEDA has them, compared with "stackup" in pcb.json
+  mark x y [radius] | mark off     a ring on the canvas, to show the owner a place in the open window; nothing is written into the board
   gerber                 export Gerbers to build/gerber/
   shot [L4,L1] [x0 y0 x1 y1]     real pictures of the layers to build/shots/: the whole board, or one region with a mm scale
   shot3d out.png [x y scale [top|bottom]]     3D view, straight down on a point in mm
@@ -34,11 +38,13 @@ try: sys.stdout.reconfigure(encoding='utf-8')
 except Exception: pass
 
 
-def cli(*a, timeout=120):
+def cli(*a, timeout=120, again=False):
     exe = 'easyeda-pro'
     p = subprocess.run([exe, *a] if os.name != 'nt' else ['cmd', '/c', exe, *a], capture_output=True, timeout=timeout); t = p.stdout.decode('utf-8', 'replace')
     try: d, _ = json.JSONDecoder().raw_decode(t[t.index('{'):])
-    except ValueError: sys.exit('easyeda-pro gave no JSON: ' + (t + p.stderr.decode('utf-8', 'replace'))[:600])
+    except ValueError:
+        if a[0] in ('session', 'doc') and not again: time.sleep(2); return cli(*a, timeout=timeout, again=True)       # only questions, nothing was changed: ask once more
+        sys.exit('easyeda-pro gave no JSON: %s\nThe client was busy, or this call was cut off from outside (a short time limit around it?). It is not known how much of it ran: look at the state before you repeat it.' % (t + p.stderr.decode('utf-8', 'replace'))[:600])
     return d
 
 
@@ -164,7 +170,7 @@ def covered(seg, others, tol=.015):
     for lo, hi in sorted(iv):
         if lo > e + tol: break
         e = max(e, hi)
-    return e >= L - tol
+    return e >= L - tol and (L > tol or any(lo <= tol and hi >= L - tol for lo, hi in iv))      # a crumb shorter than tol needs a real cover, or the owner's tiny pieces would be deleted
 
 
 def key(q): return tuple(sorted({(round(x, 2) + 0., round(y, 2) + 0.) for x, y in q}))
@@ -270,7 +276,9 @@ def push():
 
 def drc(reload=True):
     if reload: js('reopen')
-    js('open_pcb'); E = js('drc', timeout=600); G = defaultdict(list); import pcblib; json.dump(E, open(pcblib.path('build', 'drc.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    js('open_pcb'); V = js('drc', timeout=600); E = V['errors']; G = defaultdict(list); import pcblib
+    if not V['whole']: sys.exit('DRC: EasyEDA could not finish the check (%s). That is NOT a pass: reload the board and run it again.' % V['note'])
+    json.dump(E, open(pcblib.path('build', 'drc.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     if os.path.exists(pcblib.path('build', 'board.json')): import look; json.dump({'state': look.state(pcblib.Board()), 'errors': len(E), 'open': sum(e[0] == 'Connection Error' for e in E), 'when': time.strftime('%Y-%m-%d %H:%M')}, open(pcblib.path('build', 'drc_state.json'), 'w'))
     for e in E: G[e[0], e[1], str(e[4])].append(e)
     print('DRC: %d errors, %d of them unconnected' % (len(E), sum(e[0] == 'Connection Error' for e in E)))
@@ -393,7 +401,7 @@ def api(a):
     else: print(json.dumps(v, ensure_ascii=False)[:5000])
 
 
-TESTED = '4.1.128'          # EasyEDA Pro version these tools were last run with; change it after a full run with a newer one
+TESTED = '4.1.140'          # EasyEDA Pro version these tools were last run with; change it after a full run with a newer one
 
 
 def compat():
@@ -433,6 +441,55 @@ def pins(ids):
         print('%s %s, footprint %s%s%s' % (k, v['name'], v['footprint'], ', ' + v['cls'] if v.get('cls') else '', '' if v.get('model') else ', NO 3D model')); print('  pins:', ' '.join('%s=%s' % (a, b) if a != b else a for a, b in sorted(v['pins'], key=lambda p: (len(p[0]), p[0]))) or 'none found'); print('  pads (number x y w h, mm):', ' | '.join('%s %.2f %.2f %.2fx%.2f' % tuple(p[:5]) for p in v['pads'][:80]))
 
 
+def find(a):
+    a = list(a); n = 4; stock = '--stock' in a; a = [x for x in a if x != '--stock']
+    if '-n' in a: i = a.index('-n'); n = int(a[i + 1]); del a[i:i + 2]
+    if not a: sys.exit('say what to look for: epcb.py find --stock "AO3400" "10uF 0805 25V"')
+    R = js('find', {'q': a, 'n': 12 if stock else n}); S = {}
+    if stock:
+        import parts; from concurrent.futures import ThreadPoolExecutor
+        ids = sorted({r[0] for L in R.values() if isinstance(L, list) for r in L})
+        with ThreadPoolExecutor(4) as ex: S = dict(zip(ids, ex.map(parts.info, ids)))
+    for q in a:
+        L = R.get(q); print('== %s%s' % (q, '' if L else ': nothing with an LCSC number, try other words' if L == [] else ''))
+        if isinstance(L, str): print('   search failed:', L); continue
+        if not stock: [print('  ', '%-10s %-28s %s' % (c, name[:28], fp)) for c, name, fp in L or []]; continue
+        sold = sorted((r for r in L or [] if S[r[0]]), key=lambda r: -(S[r[0]].get('stockNumber') or 0)); lost = sum(S[r[0]] is None for r in L or [])
+        for c, name, fp in sold[:n]: print('  ', '%s [%s]' % (parts.row(c, S[c])[:112], fp[:34]))
+        if L: print('   (%d found, %d of them sold at LCSC%s)' % (len(L), len(sold), ', %d WITHOUT AN ANSWER: ask again' % lost if lost else ''))
+
+
+def grab(kind, name):
+    """a file that EasyEDA makes: (name, bytes), or None when it makes none"""
+    import base64; f = js('file', {'make': kind, 'name': name}, timeout=120)
+    if not f: return None
+    step = 3 << 20; b = b''.join(base64.b64decode(js('file', {'from': i, 'len': step})) for i in range(0, f['size'], step)); js('file', {'done': True})
+    if len(b) != f['size']: sys.exit('%s: %d of %d bytes arrived' % (f['name'], len(b), f['size']))
+    return f['name'], b
+
+
+def extras(a=()):
+    import pcblib; js('open_pcb')
+    for k, e in (('ipc356', '.ipc'), ('ibom', '.html'))[:2 if 'ibom' in a else 1]:
+        f = grab(k, 'board')
+        if not f: print('%s: EasyEDA gave none' % k); continue
+        p = pcblib.path('build', 'fab', k + (os.path.splitext(f[0])[1] or e)); open(p, 'wb').write(f[1]); print(p, '%d KB' % (len(f[1]) // 1024))
+
+
+def stack_diff(v, want):
+    """what differs between EasyEDA's stack-up and the one the calculations use: a list of sentences"""
+    k = {'mil': .0254, 'mm': 1, 'inch': 25.4}[v.get('unit') or 'mil']; cu = [l['thickness'] * k for l in v['layers'] if l['kind'] == 'copper']; die = [l['thickness'] * k for l in v['layers'] if l['kind'] == 'dielectric']
+    if len(cu) != len(want['cu']) or len(die) != len(want['die']): return ['EasyEDA has %d copper layers, the calculation %d' % (len(cu), len(want['cu']))]
+    return ['%s %d: EasyEDA %.3f mm, calculation %.3f mm' % (w, i + 1, a, b) for w, A, B in (('insulation', die, want['die']), ('copper', cu, want['cu'])) for i, (a, b) in enumerate(zip(A, B)) if abs(a - b) > max(.1 * b, .004)]
+
+
+def stackup():
+    import copper, pcblib; js('open_pcb'); v = js('stackup'); k = {'mil': .0254, 'mm': 1, 'inch': 25.4}[v.get('unit') or 'mil']; L = [l for l in v['layers'] if l['kind'] in ('copper', 'dielectric')]
+    for l in L: print('   %-12s %6.4f mm  %s%s' % (l['layerName'], l['thickness'] * k, l.get('material') or '', '  er %.2f' % l['permittivity'] if l.get('permittivity') else ''))
+    D = stack_diff(v, copper.stack(sum(l['kind'] == 'copper' for l in L))); name = pcblib.config().get('stackup') or 'the default of pcb.json'
+    print('same as %s' % name if not D else 'DIFFERENT from %s, which impedance, current and heat are calculated with:\n   %s\nChoose the stack-up in EasyEDA (Layer Manager, physical stacking) or correct pcb.json; order the same one' % (name, '\n   '.join(D))); return bool(D)
+
+
 def netcheck():
     import pcblib, sch_build
     pads = {(p[0], p[1]): p for p in pcblib.Board().d['pad']}; names = json.load(open(pcblib.path('build', 'pins.json'), encoding='utf-8')) if os.path.exists(pcblib.path('build', 'pins.json')) else {}; bad = n = 0; refs = set()
@@ -459,6 +516,10 @@ if __name__ == '__main__':
     elif c == 'part':
         x = js('part', {'q': ' '.join(a[1:])} if a[0] == '-s' else {'ids': a}); print('\n'.join(' | '.join(str(y[k]) for k in ('lcsc', 'name', 'mpn', 'footprint', 'about')) for y in x) or 'nothing found' + ('' if a[0] == '-s' else ': without -s only LCSC numbers (C12345) are looked up; for words `epcb.py part -s <words>`'))
     elif c == 'pins': pins(a)
+    elif c == 'find': find(a)
+    elif c == 'extras': extras(a)
+    elif c == 'stackup': sys.exit(int(stackup()))
+    elif c == 'mark': js('open_pcb'); print('marked' if a and a[0] != 'off' else 'marks taken away', js('mark', {'x': float(a[0]), 'y': float(a[1]), 'r': float(a[2]) if len(a) > 2 else 3} if a and a[0] != 'off' else {}) or '')
     elif c == 'compat': sys.exit(compat())
     elif c == 'api': api(a)
     elif c == 'dump': dump()

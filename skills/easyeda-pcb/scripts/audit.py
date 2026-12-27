@@ -30,7 +30,7 @@ def main(a):
     import copper; copper.Copper()                                # once, the other checks then read it from the cache
     J = [('gerber_net', ['gerber_check.py', '.']), ('copper', ['copper.py']), ('facts', ['board_check.py']), ('neck', ['rt.py', 'neck'] + ([] if here('routes', 'ORDER') else ['--board'])), ('emc', ['emc_check.py', '--all']), ('dfm', ['dfm.py']), ('pictures', ['look.py'])]
     if here('routes', 'ORDER'): J.append(('routes', ['rt.py', 'check']))
-    if here('build', 'netlist.json'): J.append(('stock', ['parts.py', 'bom']))
+    if here('build', 'netlist.json'): J += [('stock', ['parts.py', 'bom']), ('circuit', ['sch_review.py'])]
     sim = json.load(open(os.path.join(pcblib.root(), 'sim.json'), encoding='utf-8')) if here('sim.json') else {}
     if sim.get('flow'): J.append(('current', ['flow.py']))
     if sim.get('time') or sim.get('charge'): J.append(('time', ['transient.py']))

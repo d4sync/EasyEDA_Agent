@@ -9,6 +9,11 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__)); SMOKE = os.path.join(HERE, '..', 'templates', 'smoke')
 
 
+STACK = """import sys; sys.path.insert(0, %r); import epcb, copper
+def v(s): L = [x for i, c in enumerate(s['cu']) for x in ([('copper', c)] + ([('dielectric', s['die'][i])] if i < len(s['die']) else []))]; return {'unit': 'mil', 'layers': [{'kind': k, 'thickness': t / .0254} for k, t in L]}
+S = copper.STACKS; w = S['JLC04161H-7628']; print('same=%%s thin=%%s two=%%s' %% (epcb.stack_diff(v(w), w), epcb.stack_diff(v(S['JLC04161H-3313']), w), epcb.stack_diff(v(S['2L-1.6']), w)))""" % HERE
+
+
 def project(top, name, change=None):
     d = os.path.join(top, name); shutil.copytree(SMOKE, d, ignore=shutil.ignore_patterns('finished', '__pycache__')); shutil.copytree(os.path.join(SMOKE, 'finished'), os.path.join(d, 'build')); shutil.move(os.path.join(d, 'build', 'pcb.json'), os.path.join(d, 'pcb.json')); g = os.path.join(d, 'build', 'gerber')
     shutil.unpack_archive(os.path.join(g, 'gerber.zip'), os.path.join(g, 'x'))
@@ -27,7 +32,7 @@ def js(path, f):
 
 
 def run(d, *c):
-    p = subprocess.run([sys.executable, os.path.join(HERE, c[0]), *c[1:]], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, env={**os.environ, 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'OMP_NUM_THREADS': '2'}); return p.returncode, p.stdout + p.stderr
+    p = subprocess.run([sys.executable, c[0] if c[0] == '-c' else os.path.join(HERE, c[0]), *c[1:]], cwd=d, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=300, env={**os.environ, 'PYTHONUTF8': '1', 'PYTHONDONTWRITEBYTECODE': '1', 'OMP_NUM_THREADS': '2'}); return p.returncode, p.stdout + p.stderr
 
 
 def main(a):
@@ -77,10 +82,17 @@ def main(a):
     test('finds: a slanted track', project(top, 'slanted', edit(os.path.join('routes', 'b01_usb.py'), lambda t: t.replace('(11.25, 10.75)', '(11.25, 11.6)'))), ['rt.py', 'check'], r'off the 45-degree grid', None)
     broken('a note without content', None, ['look.py', 'note', 'fit_map.png', 'ok'], r'1 refused')
     # workflow, changes, review rounds
-    test('where are we', good, ['auto.py'], r'>> +spec', 3)
+    test('where are we', good, ['auto.py'], r'ok +spec[\s\S]*>> +facts', 3)
+    test('finds: a design without a specification', project(top, 'no_spec', lambda d: os.remove(os.path.join(d, 'spec.md'))), ['auto.py'], r'>> +spec', 3)
+    test('stack-up: EasyEDA against pcb.json', good, ['-c', STACK], r'same=\[\] thin=\[.*0\.099.*0\.210.*\] two=\[.*2 copper', 0)
     test('a fact cannot be accepted', good, ['auto.py', 'accept', 'drc', 'this is really not so bad at all'], r'only be repaired', 1)
     test('a release needs finished steps', project(top, 'release'), ['auto.py', 'release'], r'could not be read|not ready', 1)
     test('parts list', good, ['fab.py', 'bom'], r'bom\.csv 8 lines, 10 parts', 0)
+    test('circuit rules of EasyEDA', good, ['sch_review.py'], r'findings|left out')
+    import sch_review
+    if sch_review.installed():
+        def no_r1(j): k = next(k for k, c in j['components'].items() if c['props'].get('Designator') == 'R1'); del j['components'][k]
+        broken('a missing resistor on USB-C', js('build/netlist.json', no_r1), ['sch_review.py'], r'P[012] .*CC1')
     test('assembly drawing', good, ['fab.py', 'pdf'], r'assembly\.pdf 10 parts', 0)
     test('free places', good, ['rt.py', 'spot', '1.2', '1.2', '24', '15'], r'places; copper', 0)
     test('no room for a big part', good, ['rt.py', 'spot', '30', '25', '20', '15', '2'], r'no room', 1)
@@ -115,9 +127,12 @@ def main(a):
     ok = 0; skip = 0
     def one(t):
         name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out, re.M) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out
-    with ThreadPoolExecutor(3) as ex: R = list(ex.map(one, T))
-    c, out = run(good, 'flow.py'); R.append(('current and voltage drop', c == 0 and 'copper loss' in out, c, out)); c, out = run(good, 'heat.py'); m = re.findall(r'heat in ([\d.]+) W, out ([\d.]+) W', out); R.append(('temperature, heat in = heat out', c == 0 and bool(m) and all(abs(float(u) - float(v)) < .03 for u, v in m), c, out))
-    for w in (['flow', 'full'], ['heat', 'bench']): c, out = run(good, 'overlay.py', *w, 'top'); R.append(('drawn on the real picture: ' + w[0], c == 0 and os.path.exists(os.path.join(good, 'build', 'sim', '%s_%s_top.png' % tuple(w))), c, out))
+    def simulate():                                               # current, then heat, then pictures: one after the other, on a copy of its own, beside the other tests
+        sim = project(top, 'sim'); R = []
+        c, out = run(sim, 'flow.py'); R.append(('current and voltage drop', c == 0 and 'copper loss' in out, c, out)); c, out = run(sim, 'heat.py'); m = re.findall(r'heat in ([\d.]+) W, out ([\d.]+) W', out); R.append(('temperature, heat in = heat out', c == 0 and bool(m) and all(abs(float(u) - float(v)) < .03 for u, v in m), c, out))
+        for w in (['flow', 'full'], ['heat', 'bench']): c, out = run(sim, 'overlay.py', *w, 'top'); R.append(('drawn on the real picture: ' + w[0], c == 0 and os.path.exists(os.path.join(sim, 'build', 'sim', '%s_%s_top.png' % tuple(w))), c, out))
+        return R
+    with ThreadPoolExecutor(4) as ex: S = ex.submit(simulate); R = list(ex.map(one, T)) + S.result()
     for name, fine, c, out in R: ok += fine; print('%-6s %s' % ('ok' if fine else 'FAILED', name)); print('' if fine else '       exit code %s\n       ' % c + '\n       '.join(out.strip().splitlines()[-6:]) + '\n', end='')
     if '-k' in a: print(top)
     else: shutil.rmtree(top, ignore_errors=True)

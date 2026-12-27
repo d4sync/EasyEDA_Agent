@@ -19,18 +19,21 @@ def get(url, t=40): return urllib.request.urlopen(urllib.request.Request(url, he
 
 def info(c):
     for k in range(3):
-        try: return json.loads(get('https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=' + c)).get('result') or None
-        except Exception: time.sleep(1 + k)
-    return None
+        try:
+            d = json.loads(get('https://wmsc.lcsc.com/ftps/wm/product/detail?productCode=' + c))
+            if d.get('code') == 200: return d.get('result') or {}            # {} = LCSC answered: it does not sell this number
+        except Exception: pass
+        time.sleep(1 + k)
+    return None                                                              # None = no connection, nothing is known
 
 
 def flags(r, need=None):
-    if not r: return ['no answer']
+    if not r: return ['no connection'] if r is None else ['not sold at LCSC']
     return (['life cycle ' + str(r['productCycle'])] if r.get('productCycle') not in ('normal', None) else []) + (['low stock'] if (r.get('stockNumber') or 0) < max(200, 100 * (need or 1)) else [])
 
 
 def row(c, r, need=None):
-    if not r: return '%-10s no answer or no such part: check it by hand at https://www.lcsc.com/product-detail/%s.html' % (c, c)
+    if not r: return '%-10s %s' % (c, 'NO CONNECTION to LCSC: nothing is known about this part, ask again' if r is None else 'NOT SOLD at LCSC (the library of EasyEDA lists more parts than the shop): choose another number')
     p = r.get('productPriceList') or [{}]; s = r.get('stockNumber') or 0; w = [q.upper() for q in flags(r, need)]
     return '%-10s %-24s %-16s stock %8d  $%-7s x%-3s %s %s' % (c, str(r.get('productModel'))[:24], str(r.get('encapStandard'))[:16], s, p[0].get('usdPrice', '?'), need or '', str(r.get('productIntroEn') or '')[:60], '  <-- ' + ', '.join(w) if w else '')
 

@@ -32,4 +32,5 @@ New abilities are worth a look too: search the API for simulation, length tuning
 | Date | Version | What had to change |
 |---|---|---|
 | 2026-12 | 4.1.128 | first version, all commands ran |
+| 2026-12-28 | 4.1.140 | nothing broke: all functions there, smoke test from the pages to the STEP file without errors. New and used now (all since 4.1.93, marked beta): command groups with rollback, state of the DRC, `getStackup`, marks on the canvas, interactive BOM and IPC-D-356 export. New and not used: autorouter and autolayout (rule of this skill), PCB source interface (alpha), functions that write the stack-up (alpha), functions that place orders (only the owner orders) |
 | 2026-12 | 4.1.128 | the schematic check works only while a schematic page is in front (`sch_drc.js` opens one). A part is exchanged with `replace`, which refuses when the new symbol has another shape; `updateAttribute` changes only position and visibility, `update` the values, always all properties at once |

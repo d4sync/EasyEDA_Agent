@@ -56,6 +56,7 @@ The schematic is the input: get it right early, check it against the datasheets,
 | `jlcpcb.md` | limits and options that cost nothing extra |
 | `easyeda.md` | the CLI, the API, the MCP server, official links, traps |
 | `easyeda-updates.md` | what to do when EasyEDA has changed |
+| `self-review.md` | what is still difficult or wrong in this skill: add a line when something costs you time |
 | `review-board.md`, `review-team.md` | auditing a board; several rounds of reviewers who attack each other's findings |
 | `preferences.md` | how the owner wants to work with you |
 
@@ -68,9 +69,9 @@ The schematic is the input: get it right early, check it against the datasheets,
 | **the whole job** | `auto.py` · `auto.py go` · `auto.py accept STEP "reason"` |
 | **a change** | `auto.py begin "what"` (backup) → change the sources → `auto.py go` → `auto.py diff` · `auto.py restore` |
 | project | `epcb.py new NAME` · `open FILE` · `init NAME` (attach to an open window) · `up` (after a break) · `compat` |
-| parts | `parts.py stock C123 …` · `parts.py sheet C123` · `parts.py find NAME "regex"` · `parts.py page NAME 7` · `epcb.py part -s words` · `epcb.py pins C123` |
-| schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py update` (only what changed, other part numbers in place) · `sch_build.py drc` · `epcb.py netlist` |
-| board | `epcb.py import` · `epcb.py setup setup.json` · `epcb.py place placement.json` · `epcb.py netcheck` |
+| parts | `epcb.py find --stock "words" "words"` (a whole block at once) · `parts.py stock C123 …` · `parts.py sheet C123` · `parts.py find NAME "regex"` · `parts.py page NAME 7` · `epcb.py part -s words` · `epcb.py pins C123` |
+| schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py update` (only what changed, other part numbers in place) · `sch_build.py drc` · `epcb.py netlist` · `sch_review.py` (EasyEDA's own circuit rules) |
+| board | `epcb.py import` · `epcb.py setup setup.json` · `epcb.py stackup` · `epcb.py place placement.json` · `epcb.py netcheck` |
 | routing | `rt.py spot W H X Y` (free places) · `rt.py img` → write `routes/<block>.py` → `rt.py check` → `epcb.py plan` → `epcb.py push` |
 | silkscreen, at the end | `labels.py texts texts.json` · `labels.py plan` · `labels.py apply --hide` · `labels.py check` |
 | looking | `epcb.py shot [L1,L4] [x0 y0 x1 y1]` · `epcb.py shot3d` · `epcb.py photo top` · `look.py` / `look.py make` / `look.py note` |

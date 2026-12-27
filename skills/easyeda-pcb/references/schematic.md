@@ -28,6 +28,8 @@ PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3
 - Connectors: pin 1 on the drawing side, mirrored or not, cable type A or B, which side the contacts are on.
 - I2C addresses do not collide. Boot pins of a microcontroller are not loaded by something that pulls them the wrong way.
 
+`sch_review.py` runs EasyEDA's own rules over the net list in a second: lone pins, missing pull-ups and decoupling, boot and enable pins, CC resistors. It is a step of `auto.py go`. Repair each finding or accept it with a reason. It knows neither values nor datasheets, so it never replaces the reading.
+
 ## Mistakes that were really made
 
 - An IC was added without its input capacitor because it "was only a load switch".

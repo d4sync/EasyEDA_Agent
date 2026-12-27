@@ -60,6 +60,7 @@ Repair what you would not defend in front of a layout veteran, then write the ve
 - **Heat.** Copper on both outer layers around the hot part, many vias, no thermal spokes on pads that carry heat or amperes. Vias in a large exposed pad: 0.30 mm holes are fine. No open via in a small pad: it sucks the solder away.
 - **Ground pour** in one piece. No slivers, no islands without a via, no long finger that ends in nothing.
 - **Fan-outs** regular, tracks parallel with equal spacing, no track between two pads of a small part unless it must be.
+- **Joints.** No two outlets of one net leave a pad, via or joint at less than 90 degrees to each other. A track leaves a pad through the middle of an edge or through a corner, never grazing along it. A layer change stands right beside the pad if there is room.
 - **Edges.** Copper at least 0.30 mm from the edge, planes 0.50 mm, ground vias along the edge every few mm. No powered copper under screw heads.
 - **Antenna.** Free area on all layers exactly as in the module's datasheet, at the board edge, no metal nearby.
 

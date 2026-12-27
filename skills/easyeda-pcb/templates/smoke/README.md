@@ -13,4 +13,6 @@ python $S/auto.py go
 
 `auto.py go` calls every step that talks to EasyEDA and stops where you have to look at pictures. Copy the keys `rules`, `power_nets`, `fast_nets` and `esd` from `finished/pcb.json` into the new `pcb.json` first. For a pure test of the tools the steps that only ask for documents may be left open: the single commands are `sch_build.py update`, `epcb.py import / setup setup.json / place placement.json / push / drc / gerber / photo top / step`, `labels.py texts texts.json`, `audit.py`.
 
+`auto.py go` also stops at steps that want documents or a judgement. For a pure test of the tools answer them with `auto.py accept STEP "test of the tools"`, or run the commands one by one: `sch_build.py p01`, then `epcb.py netlist`, `import`, `setup setup.json`, `place placement.json`, `netcheck`, `push`, `drc`, `shot`, `gerber`, `photo top`, `step`, `save` (about four minutes).
+
 Expected: every step without errors, DRC 0 errors and 0 unconnected, `audit.py` all "ok". Open the pictures and compare them with `finished/shots/photo_top.png`. Delete the scratch project at the end.

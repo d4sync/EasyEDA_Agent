@@ -23,6 +23,7 @@ for (let i = 0; i < lcscIds.length; i += 40) {
   const devs = await eda.lib_Device.getByLcscIds(lcscIds.slice(i, i + 40));
   for (const d of (devs || [])) devMap[(d.otherProperty || {})['Supplier Part']] = d;
 }
+for (const c of lcscIds) for (let n = 0; n < 3 && !devMap[c]; n++) for (const d of (await eda.lib_Device.getByLcscIds([c])) || []) devMap[(d.otherProperty || {})['Supplier Part']] = d;      // a long list sometimes comes back with one part missing: ask for that one again
 for (const p of P.parts.filter(p => p.q)) {
   if (devMap['q:' + p.q]) continue;
   const r = await eda.lib_Device.search(p.q, undefined, undefined, undefined, 5, 1);

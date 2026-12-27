@@ -154,6 +154,7 @@ STEPS = [
     Step('facts', 'datasheet facts of every chip', facts, how='datasheets.md', mode=D),
     Step('schematic', 'pages in EasyEDA, schematic check, net list', cmd=(['sch_build.py', 'update'], ['sch_build.py', 'drc'], ['epcb.py', 'netlist']), key=lambda n: of('pages/*.py', 'parts.json') + str(n.conf.get('power_nets')), mode=D),
     Step('lone', 'nets with a single pin', lone, how='schematic.md: a typing error or a forgotten connection? If it is wanted, accept it', mode=D),
+    Step('circuit rules', "the EasyEDA maker's own check of the circuit", cmd=(['sch_review.py'],), key=lambda n: of('pages/*.py', 'parts.json'), how='schematic.md: repair each finding, or accept with the reason', mode=D),
     Step('stock', 'can the parts be bought', cmd=(['parts.py', 'bom'],), key=lambda n: of('pages/*.py', 'parts.json') + time.strftime('%Y-%W'), how='datasheets.md: choose another part, or accept with the reason', mode=D),
     Step('import', 'parts and nets on the board', cmd=(['epcb.py', 'import'],), key=lambda n: of('pages/*.py', 'parts.json'), mode=D),
     Step('setup.json', 'outline, layers, rules', exists('setup.json'), how='files.md, jlcpcb.md, templates/setup.json', mode=D),
@@ -261,7 +262,11 @@ def backup(note):
         except SystemExit as e: print('note: EasyEDA did not save (%s); the copy holds the last saved state' % str(e)[:120])
         w = os.path.dirname(src); own = os.path.basename(w).lower() == os.path.splitext(os.path.basename(src))[0].lower()      # a project folder of its own, or a single file among others
         shutil.copytree(w, os.path.join(d, 'easyeda', os.path.basename(w))) if own else (os.makedirs(os.path.join(d, 'easyeda')), shutil.copy2(src, os.path.join(d, 'easyeda')))
-    else: print('note: the EasyEDA project file is not known here (run `epcb.py init`), only the sources were copied')
+    else:                                                                   # a project without a file of its own on this disk: let EasyEDA export it
+        try:
+            import epcb; name, b = epcb.grab('project', pcblib.config().get('name') or 'project') or sys.exit('EasyEDA gave no file'); e = os.path.join(d, 'easyeda'); os.makedirs(e, exist_ok=True)
+            n = re.sub(r'[^\w.-]+', '_', name or 'project'); n += '' if n.lower().endswith('.epro2') else '.epro2'; open(os.path.join(e, n), 'wb').write(b); print('project exported to the backup: %s, %d KB' % (n, len(b) // 1024))
+        except (SystemExit, Exception) as x: print('WARNING: the EasyEDA project itself is NOT in this backup, only the sources are (%s)' % str(x)[:160])
     return d
 
 
@@ -364,11 +369,12 @@ def release(a):
     if left and not draft: sys.exit('not ready, %d steps are open: %s\n`auto.py go` leads through them; --draft makes a set that is marked as not checked' % (len(left), ', '.join(s.name for s, m in left)))
     for c in (['epcb.py', 'gerber'], ['epcb.py', 'netlist'], ['gerber_check.py', '.'], ['fab.py', 'all']):
         if run(*c) and not draft: sys.exit('%s found a fault: nothing was released' % ' '.join(c))
+    run('epcb.py', 'extras')                                                 # nice to have: no reason to stop
     if Now().board != n.board: sys.exit('the board changed while the files were made, run it again')
     rev = re.sub(r'[^\w.-]', '_', a[0]) if a else 'V1'; base = os.path.join(pcblib.root(), 'release', '%s%s_%s' % ('DRAFT_' if draft else '', rev, time.strftime('%Y-%m-%d'))); d = base; k = 1
     while os.path.exists(d): k += 1; d = '%s_%d' % (base, k)
     os.makedirs(d)
-    for f, t in [('build/gerber/gerber.zip', ''), ('build/fab/bom.csv', ''), ('build/fab/positions.csv', ''), ('build/fab/assembly.pdf', ''), ('build/netlist.txt', ''), ('build/audit/SUMMARY.md', 'audit.md'), ('build/shots/photo_top.png', ''), ('build/shots/photo_bottom.png', '')] + [('docs/' + os.path.basename(f), '') for f in files('docs/*.md') if os.path.basename(f) != 'looked.md']:
+    for f, t in [('build/gerber/gerber.zip', ''), ('build/fab/bom.csv', ''), ('build/fab/positions.csv', ''), ('build/fab/assembly.pdf', ''), ('build/fab/ipc356.356a', ''), ('build/netlist.txt', ''), ('build/audit/SUMMARY.md', 'audit.md'), ('build/shots/photo_top.png', ''), ('build/shots/photo_bottom.png', '')] + [('docs/' + os.path.basename(f), '') for f in files('docs/*.md') if os.path.basename(f) != 'looked.md']:
         if have(*f.split('/')): shutil.copy2(os.path.join(pcblib.root(), *f.split('/')), os.path.join(d, t or os.path.basename(f)))
     q = data('build', 'drc_state.json') or {}; L = ['%s %s, %s%s' % (n.conf.get('name'), rev, time.strftime('%Y-%m-%d %H:%M'), '   DRAFT, NOT CHECKED: ' + ', '.join(s.name for s, m in left) if left else ''), 'board state %s; DRC %s errors, %s unconnected' % (n.board, q.get('errors', '?') if q.get('state') == n.board else '? (another state)', q.get('open', '?')), 'All values in these files are calculated. Measured so far: see docs, nothing if it does not say so.', 'Order the file set of ONE release folder only. After any change of the board make a new release.', '']
     for f in sorted(os.listdir(d)): L.append('%s  %s' % (hashlib.sha256(open(os.path.join(d, f), 'rb').read()).hexdigest(), f))
