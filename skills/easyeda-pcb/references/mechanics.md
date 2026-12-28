@@ -35,6 +35,16 @@ Often forgotten in `fit.json`, each one found by a reviewer on a board that "fit
 ## What `ignore` hides
 `"ignore"` in `fit.json` is only for what touches on purpose. An ignored part is not checked at all, and it is often the tallest one. Add its **plug with cable** as a box under `other`: a 2.54 mm pin header with a plugged housing needs about 16.5 mm above the board, a USB plug about 25 mm in front of the socket. Three reviewers found exactly this gap on our sample board, the scripts did not.
 
+## The screws of the case, before the routing
+A hole is cheap before the routing and expensive after it. Plan how the case holds the board as soon as the placement stands, even if the case is designed much later:
+
+1. Collect what every place offers **on both sides**: parts and their height on top, display or keyboard below, cells above, slots, edges. A screw needs all of them free at once; usually only corners and the strip beside a display qualify.
+2. Separate the jobs. One group of screws holds the board to one half of the case, so that it stays in place while the case is open; another group closes the case. The posts of a mounted module can do the second job with a longer screw. Screws that only close the case may stand beside a rounded board corner and cost no board area at all.
+3. Count the length in a **section drawn to scale**: head, lid, boards, spacer, thread. Look for the wall that is too thin for the insert (a brass insert of 2.5 mm wants 3 mm of plastic) and for the battery above the head.
+4. Per hole: clearance hole of the screw (M2 2.4, M2.5 2.9, M3 3.4 mm), not plated unless it should ground the case, 1 mm of board left to the edge, no part and no powered copper under the head **including its play**, ceramic capacitors 5 mm away. Two holes placed symmetrically make the case easier.
+5. Between the screws let ribs and the feet of the battery tray press on the board. Reserve these places like parts, with name and radius, so that nobody puts a resistor there later. A long half without support is the usual fault of a handheld: keys push there with 10 N or more.
+6. `bend.py` compares the variants (`bend.json`: supports, pressed places): deflection and strain at every capacitor, with a picture. One support in the middle of the free area is often worth more than two more at the edge. It is a calculation with rigid supports, so use it to choose, not to promise.
+
 ## Parts that break
 Ceramic capacitors crack when the board bends: near screws, slots, break-off edges and plugs that are pushed by hand. Keep 5 mm distance, or turn the part so that its long side is parallel to the edge or the bend, use the smaller size, support the board under each plug. A cracked capacitor on a battery or a strong rail is a fire, not only a failure.
 

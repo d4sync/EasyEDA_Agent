@@ -19,6 +19,7 @@ All sources are small text files, so they can be compared, backed up and rebuilt
 | `docs/looked.md` | `look.py note` | what was seen in each picture, and for which state of the board |
 | `sim.json` | you | scenarios for current, losses and cases for heat, load steps and charging over time (`power-heat.md`) |
 | `fit*.json` | you | the thing the board is mounted on and the case, one file per side (`mechanics.md`) |
+| `bend.json` | you | variants of screws and ribs, pressed places, force, for `bend.py` (`mechanics.md`) |
 | `docs/layout.md` | `layout.py` | what was measured at each chip, plug, coil, transistor, and your verdict on its close-up |
 | `spec.md`, `HANDOFF.md`, `docs/` | you | for people and for the next session |
 | `build/board.json` | `epcb.py dump` | the live board as every offline tool sees it: dump again after each change made in EasyEDA |

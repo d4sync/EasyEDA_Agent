@@ -154,6 +154,11 @@ def main(a):
     test('draft: a row of vias cuts the planes', project(top, 'drow', drafted([['via', 'VBUS', 30 + .6 * i, 10, .3, .6] for i in range(6)])), ['draft.py', 'check', 'A'], r'look +a row of vias cuts a slot of 3\.9', 0)
     test('draft: openings travel with their part', project(top, 'dcut', drafted(move={'J1': [6.7, 14]})), ['-c', "import sys; sys.path.insert(0, r'%s'); import draft; from shapely import affinity; a, b = draft.Draft('.').cuts, draft.Draft('A').cuts; assert not a.is_empty; print('moved %%.2f' %% (b.bounds[0] - a.bounds[0]))" % HERE], r'^moved 3\.00', 0)
     test('draft: blocks become one, foreign parts are named', project(top, 'dmerge', lambda d: (drafted(move={'U1': [19.5, 7.0]})(d))), ['draft.py', 'merge', 'ALL', 'ONE', 'TWO'], r'^TWO also moved parts of other blocks, not taken: U1[\s\S]*2 blocks', 0)
+    BEND = "import sys; sys.path.insert(0, r'%s'); import bend, shapely; P = bend.Plate(shapely.box(0, 0, 100, 100), nu=.3); P.hold([tuple(q) for q in P.nxy if min(q[0], q[1], 100 - q[0], 100 - q[1]) < .01]); w = P.press(50, 50, 10, 2)[0]; assert abs(w / (.0116 * 1e5 / (22000 * 1.6 ** 3 / 12 / .91)) - 1) < .02; print('plate %%.3f' %% w)" % HERE
+    test('bending: a plate from the textbook', project(top, 'bplate'), ['-c', BEND], r'^plate 0\.14', 0)
+    rows = {'four corners': [[3, 3], [37, 3], [3, 27], [37, 27]], 'one short side': [[2, 3], [2, 15], [5, 27]]}
+    test('bending: a long free half is worse', project(top, 'bend', lambda d: json.dump({'supports': rows}, open(os.path.join(d, 'bend.json'), 'w'))), ['bend.py'], r'^ok +four corners[\s\S]*^(look|TOO MUCH) +one short side', None)
+    test('bending: two supports are not enough', project(top, 'bend2', lambda d: json.dump({'supports': {'two': [[3, 3], [37, 27]]}}, open(os.path.join(d, 'bend.json'), 'w'))), ['bend.py'], r'at least three supports', 'bad')
     ok = 0; skip = 0
     def one(t):
         name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out, re.M) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out
