@@ -35,3 +35,9 @@ Always in one folder with a date, never loose files of different days: `auto.py 
 
 ## Reports
 What was done, what it means for them, what is proven and what is only calculated, what is left for them to do. No internal names, no ids, no long tables of things that are fine.
+- Placement gets as much care as routing. Plan the routes first, try them, then place; many rounds are welcome.
+- Eyes and numbers together: no preference for one, use what fits the question and explain a contradiction.
+- Keep pictures of the current's way there and back in the documents, so that the owner can check them later.
+- Trial routing by hand, copper areas included; slow and thorough is wanted, a product for sale is worth it.
+- Every plan is exported as pictures, not only as text.
+- Pictures for the owner without ratlines.

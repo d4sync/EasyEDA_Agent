@@ -96,7 +96,7 @@ def pad_shape(p):
     K = 0.0254; s, x, y, rot = p[11], p[4], p[5], p[12]
     k = s[0] if s else None; g = None
     if k in ('RECT', 'OVAL', 'ELLIPSE'):
-        w, h = s[1] * K, s[2] * K
+        side = (p[8] - p[6], p[9] - p[7]); w, h = (v if v * K < min(side) / 4 and min(abs(v - q) for q in side) < .01 else v * K for v in s[1:3])      # some library pads come with one side in mm and the other in mil (USB-C shell pins)
         if k == 'RECT':
             r = min((s[3] if len(s) > 3 else 0) * K, w / 2 - 1e-4, h / 2 - 1e-4); g = box(-w / 2 + r, -h / 2 + r, w / 2 - r, h / 2 - r); g = g.buffer(r, 8) if r > 1e-3 else box(-w / 2, -h / 2, w / 2, h / 2)
         elif abs(w - h) < 1e-3: g = Point(0, 0).buffer(w / 2, 16)

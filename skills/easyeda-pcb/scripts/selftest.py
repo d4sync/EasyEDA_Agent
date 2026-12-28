@@ -124,6 +124,21 @@ def main(a):
     test('review: votes and new findings', project(top, 'decide', team()), ['review.py', 'decide'], r'3 findings, 1 new from the fight', 3)
     broken('an accepted finding without a repair', team(decide=''), ['review.py', 'close'], r'POWER-1: accepted, but not said')
     test('review: after a repair comes another round', project(top, 'close', team(decide='second via at 7.9 / 12.4, rt.py check and picture')), ['review.py', 'close'], r'1 important ones accepted[\s\S]*start final', 3)
+    sim_there = subprocess.run([sys.executable, os.path.join(HERE, 'return_path.py'), 'where'], cwd=good, capture_output=True).returncode == 0
+    if sim_there:                                                 # needs node and github.com/d4sync/return_current_sim
+        def ground(slot):                                         # a track over a plane, once whole, once with a slot across the way back
+            def go(d):
+                it = [['area', 'GND', 1, [[.5, .5], [39.5, .5], [39.5, 29.5], [.5, 29.5]]], ['track', 'S', 0, .3, [[8, 15], [32, 15]]]] + ([['clear', 1, [[19.5, 3], [20.5, 3], [20.5, 29.6], [19.5, 29.6]]]] if slot else [])
+                for r, x, g in (('U1', 8, 7), ('U2', 32, 33)): it += [['pad', r, '1', 'S', 'top', x, 15, .5, .5], ['pad', r, '2', 'GND', 'top', g, 15, .5, .5], ['via', 'GND', g, 15, .3, .6]]
+                json.dump({'w': 40, 'h': 30, 'layers': 2, 'plane': 'GND', 'stack': {'copper': [.035, .035], 'dielectric': [{'h': .2, 'er': 4.4}]}, 'items': it, 'loops': [{'name': 'clock', 'tr': 2e-9, 'from': ['U1.1', 'U1.2'], 'through': [['U2', 'S', 'GND', {'R': 50}]], 'max_nH': 14}]}, open(os.path.join(d, 'draft.json'), 'w'))
+            return go
+        test('return current: whole plane', project(top, 'plane', ground(False)), ['return_path.py', 'draft', 'draft.json'], r'^clock +\d+\.\d+ .*\d *$', 0)
+        broken('return current: a slot across the way back', ground(True), ['return_path.py', 'draft', 'draft.json'], r'^clock .*TOO LARGE: L[\s\S]*Dòng về đi vòng')
+        def twice(d): ground(False)(d); f = os.path.join(d, 'draft.json'); j = json.load(open(f)); j['loops'] = [dict(j['loops'][0]) for _ in range(3)]; json.dump(j, open(f, 'w'))
+        test('return current: loops with the same name', project(top, 'twice', twice), ['return_path.py', 'draft', 'draft.json'], r'^clock +\d[\s\S]*^clock \(2\) +\d[\s\S]*^clock \(3\) +\d', 0)
+        def neck(d): ground(False)(d); f = os.path.join(d, 'draft.json'); j = json.load(open(f)); j['items'][1][3] = .15; j['loops'] = [dict(j['loops'][0], f=0, amps=3, max_mV=100, through=[['U2', 'S', 'GND', {'R': 1}]])]; json.dump(j, open(f, 'w'))
+        broken('direct current: 3 A through a 0.15 mm track', neck, ['return_path.py', 'draft', 'draft.json'], r'DC: (\d+)\.\d+ mOhm.*TOO LARGE: drop')
+    else: print('NOT TESTED: return_path.py, its simulator or node is not on this computer')
     ok = 0; skip = 0
     def one(t):
         name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out, re.M) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out

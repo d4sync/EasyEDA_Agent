@@ -123,6 +123,8 @@ def new(name, about=''):
 def setup(file):
     import pcblib
     c = json.load(open(file, encoding='utf-8')); K = 1 / .0254; f = pcblib.path('build', 'setup_last.json'); b = dump(True); last = json.load(open(f, encoding='utf-8')) if os.path.exists(f) else {}; pc = json.load(open(pcblib.path('pcb.json'), encoding='utf-8'))
+    twice = [k for k, v in Counter(p[0] for p in c.get('pairs', [])).items() if v > 1]
+    if twice: sys.exit('every pair in "pairs" needs its own name, used more than once: %s' % ', '.join(twice))
     def src(o):
         if 'rect' in o: x0, y0, x1, y1 = o['rect']; return ['R', x0 * K, -y0 * K, (x1 - x0) * K, (y1 - y0) * K, 0, o.get('r', 0) * K]
         if 'circle' in o: x, y, r = o['circle']; return ['CIRCLE', x * K, -y * K, r * K]
@@ -500,6 +502,16 @@ def netcheck():
                 q = pads.get((p['ref'], num)); n += 1
                 if q is None: bad += 1; print('no pad on the board: %s.%s' % (p['ref'], num))
                 elif q[2] != ('' if net == 'NC' else net) and not (net == 'NC' and q[2].startswith('$')): bad += 1; print('%s.%s: pages say %s, board has %s' % (p['ref'], num, net, q[2] or 'nothing'))
+    low = defaultdict(set); [low[(p[2] or '').upper()].add(p[2] or '') for p in pads.values()]                  # the schematic joins nets that differ only in letter case, the board keeps them apart: parts without supply
+    for v in low.values():
+        if len(v) > 1: bad += 1; print('names differ only in letter case, NOT connected on the board: %s' % ' / '.join(sorted(v)))
+    nl = pcblib.path('build', 'netlist.json')
+    if os.path.exists(nl):                                                                                       # also the pages that were drawn by hand
+        for c in json.load(open(nl, encoding='utf-8'))['components'].values():
+            r = c['props'].get('Designator')
+            for num, i in c['pinInfoMap'].items():
+                q, net = pads.get((r, num)), i.get('net') or ''
+                if q and r not in refs and net and not net.startswith('$') and q[2] != net: bad += 1; print('%s.%s: schematic says %s, board has %s' % (r, num, net, q[2] or 'nothing'))
     miss = refs - {k[0] for k in pads}; print('%d pins compared, %d wrong%s' % (n, bad, ', parts not on the board: %s' % sorted(miss) if miss else '')); return bad
 
 

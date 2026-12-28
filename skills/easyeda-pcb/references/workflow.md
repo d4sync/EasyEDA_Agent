@@ -34,7 +34,7 @@ One page per function, written as code (`schematic.md`). Look at every page pict
 `setup.json`: outline, holes, cut-outs, keep-outs, layer count, rules, net classes, pairs. Get track widths for pairs from `impedance.py find` with the real stack-up. The owner may have to set the stack-up itself in EasyEDA (Layer manager): the API reads it but the factory order decides it.
 
 ## 6. Placement
-The part of the job that decides the quality. First the surroundings: `fit.json` with the thing the board is mounted on and the case, `fit3d.py room`, look at the height map. `routing.md` has the method. Connectors and mechanical parts first, then the chips, then each chip's small parts in the order of importance: input capacitor, coil, crystal, decoupling, the rest.
+The part of the job that decides the quality. `placement.md`: write the route plan of every block first, try its loops with `return_path.py draft`, then move the parts. First the surroundings: `fit.json` with the thing the board is mounted on and the case, `fit3d.py room`, look at the height map. `routing.md` has the method. Connectors and mechanical parts first, then the chips, then each chip's small parts in the order of importance: input capacitor, coil, crystal, decoupling, the rest.
 
 *Gate:* `epcb.py netcheck` 0 wrong, `rt.py parts` and `rt.py check` without overlaps, a 3D picture looked at, `fit3d.py` clean. Show the owner the 3D picture unless they told you to go on alone.
 

@@ -49,6 +49,7 @@ The schematic is the input: get it right early, check it against the datasheets,
 | `files.md` | every file of a project with all keys, defaults and shapes |
 | `blocks.md` | checklists for USB-C, batteries, regulators, radio modules, displays, audio … read the parts your board has |
 | `datasheets.md` | choosing parts with stock, reading a datasheet so that nothing is missed |
+| `placement.md` | **before any part is moved**: route plan first, trying it with the return-current solver, eyes and numbers, planner / block / critic agents |
 | `routing.md` | placement and routing by hand: how to write it, how to look at it, what good copper looks like |
 | `power-heat.md` | current, voltage drop, via load, heat: simulating them and judging the result |
 | `emc.md` | return paths, pairs, impedance, ESD order, what can and cannot be promised about a lab test |
@@ -78,6 +79,7 @@ The schematic is the input: get it right early, check it against the datasheets,
 | **the layout walk** | `layout.py` (measures loop, copper, vias, return path, current, heat, height at every important part) · `layout.py shots` (close-ups) · `layout.py judge file.json` |
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
 | simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `transient.py` (load steps, hot plugging, charging) · `overlay.py` |
+| **current loops, there and back** | `return_path.py` (loops.json, on the Gerber files) · `return_path.py draft file.json` (before anything is routed) · `return_path.py seen NAME "what the picture shows"` · `return_path.py doc` (record with pictures for the owner) |
 | does it fit | before the placement: `fit3d.py room` (height left below the case and over the thing the board is mounted on) · `rt.py spot W H X Y tall 3.2`; after it: `fit3d.py` (hits, too close, sideways) · `fit3d.py pic` |
 | everything at once | `audit.py` → `build/audit/SUMMARY.md` |
 | the tools themselves | `selftest.py` (half a minute, without EasyEDA; run it after you changed a script) · `epcb.py compat` |
@@ -97,11 +99,11 @@ For every block, however small:
 5. **Look again** and criticise it like a stranger's work: detours, crooked fan-outs, a via that cuts a power area, a ground pour in slivers, a loop that could be half as large. Improve. Most blocks need two or three rounds.
 6. **Push**, then look at the real EasyEDA picture (`epcb.py shot`, `layout.py shots U5`), because that is what the factory gets, and write the verdict (`layout.py judge`).
 
-A layout can pass every rule and still be poor. Coordinates hide that, pictures show it.
+A layout can pass every rule and still be poor. Coordinates hide that, pictures show it. And a tidy picture can hide a larger current loop: weigh pictures and numbers against each other, neither wins by itself (`placement.md`).
 
 ## Rules that do not bend
 
-- **Decide from pictures you have opened yourself.** Every tool that writes a picture (`shot`, `photo`, `img`, `fit3d.py`, `overlay.py`, schematic pages, datasheet pages) writes it for you, not only for the owner. This holds for every topic (schematic, placement, routing, current, heat, mechanical fit) and for every agent, reviewers and helpers included. Open it, say in a sentence what you see and what follows from it, change something, open the next one. `look.py` lists the pictures that still have to be opened, `look.py make` takes them, `look.py note` keeps what you saw; after a change of the board the pictures of that place count as unseen again. A path in a report is not a look, and a note about a picture you did not open is a lie to the owner. If you cannot open pictures, say so to the owner instead of pretending.
+- **Decide from pictures you have opened yourself.** Every tool that writes a picture (`shot`, `photo`, `img`, `fit3d.py`, `overlay.py`, schematic pages, datasheet pages) writes it for you, not only for the owner. This holds for every topic (schematic, placement, routing, current, heat, mechanical fit) and for every agent, reviewers and helpers included. **Look first, measure second:** open it, say in a sentence what you see and what follows from it, and only then take the numbers; whoever measures first finds only what the numbers already said. Change something, open a new picture of the same place, go on. `look.py` lists the pictures that still have to be opened, `look.py make` takes them, `look.py note` keeps what you saw; after a change of the board the pictures of that place count as unseen again. A path in a report is not a look, and a note about a picture you did not open is a lie to the owner. If you cannot open pictures, say so to the owner instead of pretending.
 - **No autorouter of any kind**, neither EasyEDA's nor self-written path finding. It does not know what a track is for.
 - **45-degree corners.** On 4 layers use SIG-GND-GND-SIG: inner layers are whole ground planes, no tracks.
 - **Never loosen a design rule to make an error disappear.** Fix the copper. If a rule cannot be met, say so and explain.

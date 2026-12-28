@@ -31,3 +31,7 @@ What the script cannot see, so look for it yourself:
 `calc.py emission` gives a first-order number, ±10 dB. Useful for comparing two versions, useless as a certificate. The honest sentence for the owner: "The layout follows the rules that usually lead to a pass. Whether it passes can only be shown in a test lab. A pre-scan of an hour with a prototype is cheap and worth it before a series." Radios (Wi-Fi, BLE) need a certified module with its antenna layout untouched, or their own certification.
 
 If a product shall be sold, name what else it needs: CE/FCC with a declaration, battery transport test UN 38.3, RoHS, and the rules of the country. You are not the test house.
+
+## The way back, solved
+Rules (via beside every layer change, no slot below a fast track) find the usual faults. `return_path.py` finds the rest: it solves the currents in tracks, planes and vias at the frequency of the edge and draws them. Do it for every switching loop, every pair and every clock, and keep the pictures with `return_path.py doc`. Read it like this: blue must lie on orange; a red circle is a place where the way back leaves the way there; compare "there" and "back" in mm.
+Limits: quasi-static, good while the loop is shorter than about a tenth of the wavelength; no cables, no case, not checked against a measurement. It compares layouts, it does not replace the laboratory. The simulator is a separate project (github.com/d4sync/return_current_sim, Node.js); without it the other checks still work.

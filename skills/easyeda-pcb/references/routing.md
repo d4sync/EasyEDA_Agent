@@ -1,6 +1,7 @@
 # Placement and routing by hand
 
 ## Placement
+`placement.md` comes first: route plan, trial, eyes and numbers. Here is only the short order.
 Write `placement.json`: `[["U1", 18.5, 12, 0, "top"], …]`, then `epcb.py place placement.json`, `epcb.py dump`, `rt.py img`. Open `build/3d/fit_room.png` first: it shows how tall a part may be at each place, below the case and over the thing the board is mounted on (`mechanics.md`). Think in this order:
 1. Things that cannot move: connectors, holes, buttons, displays, antennas with their free area at the board edge. Then the tall parts (coils, electrolytics, plugs, headers) into the zones that have the height.
 2. The path of the power from the connector to the load, as short and straight as possible, without crossing signals.
@@ -34,6 +35,17 @@ def build():
 Comment why, not what. `rt.py check` finds spacing, edge, hole and connection faults before anything touches the board and lists pair lengths. `epcb.py plan` shows what a push would change, `epcb.py push` applies the difference, reloads, compares and runs the DRC. It deletes only copper that an earlier push made; copper drawn by the owner is reported and kept.
 
 Order: power loops → pairs → fast buses → clocks → audio, sensors → slow signals → ground vias at every ground pad → planes → `rt.py stitch` proposals, reviewed one by one.
+
+### Bundles of parallel lanes
+Work out the numbers once, before writing twenty tracks (spacing 0.15, track 0.15, small via 0.45):
+
+- Lane pitch 0.30. Where the bundle turns by 45 degrees, move each lane's corner by pitch x tan(22.5) = 0.124 mm along the lane, not by a full pitch. Shifted by a full pitch the diagonals end up 0.06 mm apart, and every lane of the bundle reports a fault.
+- Test for a diagonal: x+y (or x-y) of neighbouring lanes differs by at least 0.424. Leave 0.44: a value on the limit fails by rounding.
+- A via needs 0.45 to the centre of the next lane, 0.60 to another via, and x+y at least 0.636 away from a diagonal. Vias at the pads of a fine-pitch chip: two or three staggered rows.
+- **Order the pins, not the lanes.** Before a bundle may cross itself, look whether the controller's pins can be swapped so that the order at both ends is the same. Check the pin functions (which I2C, PWM or UART block sits on which pin), then change the schematic source in the same hour.
+- A long reset line gets its capacitor at the chip, not at the button.
+- Pull-ups belong on the way of the line, at the end where its supply already is. Ask of each one whether the chip has its own (an expander usually has none, a controller has).
+- After a part is removed, look for the copper stub that led to it: nothing touches it, so no check reports it.
 
 ## The layout walk
 When all blocks are on the board, walk from part to part: `layout.py shots`, then open `build/layout/<part>.png` one after the other (top copper, bottom copper seen from the front, photo of the same place) beside the line that `layout.py` measured. Ask at each stop:

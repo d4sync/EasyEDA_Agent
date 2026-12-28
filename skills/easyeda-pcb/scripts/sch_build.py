@@ -4,7 +4,7 @@
                                 then draws build/sch/<title>.png. Any pin that is not mentioned is an error, so nothing is forgotten.
   sch_build.py update           only what has changed since the last build: other part numbers are swapped in place (the parts keep their places on the board),
                                 every other change builds that page again
-  sch_build.py png <title>      picture only
+  sch_build.py png <title> [...] pictures only
   sch_build.py drc              EasyEDA's schematic check
 Page files:  from sch_build import part, res, cap
   part('U1', 'C12345', x, y, {'#1': 'VIN', 'EN': 'PWR_EN', 'NC': 'NC'})   pins by number ('#1') or by name; net 'NC' = not connected
@@ -38,17 +38,21 @@ def load(name):
     f = os.path.join(pcblib.root(), 'pages', name + '.py'); s = importlib.util.spec_from_file_location('page_' + name, f); m = importlib.util.module_from_spec(s); s.loader.exec_module(m); return m.PAGE
 
 
-def png(page):
-    f = pcblib.path('build', 'sch', page + '.png'); d = base64.b64decode(epcb.js('sch_png', {'page': page}))
-    if d[:2] == b'PK':
-        import io, zipfile
-        z = zipfile.ZipFile(io.BytesIO(d)); n = [n for n in z.namelist() if page in n] or z.namelist()[:1]; d = z.read(n[0])
-    open(f, 'wb').write(d); print(f)
+def png(*pages):
+    """pictures of these pages: EasyEDA gives all pages of the schematic in one file, so ask once for many"""
+    import io, zipfile
+    got = epcb.grab('schpng', pages[0])
+    if not got: sys.exit('EasyEDA gave no picture of %s' % pages[0])
+    d = got[1]; z = zipfile.ZipFile(io.BytesIO(d)) if d[:2] == b'PK' else None
+    for page in pages:
+        n = [n for n in z.namelist() if page in n] if z else []
+        if z and not n: print('no picture of page %s among %s' % (page, z.namelist())); continue
+        f = pcblib.path('build', 'sch', page + '.png'); open(f, 'wb').write(z.read(n[0]) if z else d); print(f)
 
 
 def main(a):
     if not a or a[0] in ('-h', '--help'): return print(__doc__)
-    if a[0] == 'png': return png(a[1])
+    if a[0] == 'png': return png(*a[1:])
     if a[0] == 'drc':
         G = {}
         for e in epcb.js('sch_drc') or []: G.setdefault((e.get('type'), e.get('rule')), []).extend(str(p.get('name')) for p in e.get('primitives') or [{}])
@@ -58,6 +62,7 @@ def main(a):
     dup = {r for r in refs if refs.count(r) > 1}
     if dup: sys.exit('the same designator is used twice: %s' % sorted(dup))
     fb = pcblib.path('build', 'sch', 'built.json'); built = json.load(open(fb, encoding='utf-8')) if os.path.exists(fb) else {}; plain = lambda P: json.loads(json.dumps(P))
+    pics = []
     if a == ['update']:
         a = []
         for n, P in sorted(everything.items()):
@@ -69,17 +74,19 @@ def main(a):
             bare = lambda Q: {**Q, 'parts': [{k: v for k, v in p.items() if k not in ('lcsc', 'fit')} for p in Q['parts']]}
             if old and bare(old) == bare(new):
                 S = [p['ref'] + '=' + p['lcsc'] for o, p in zip(old['parts'], new['parts']) if o.get('lcsc') != p.get('lcsc')] + [p['ref'] + '=' + ('no' if p.get('fit') is False else 'yes') for o, p in zip(old['parts'], new['parts']) if o.get('fit') != p.get('fit')]
-                if not epcb.swap(S): built[P['page']] = new; json.dump(built, open(fb, 'w', encoding='utf-8'), ensure_ascii=False); png(P['page']); continue
+                if not epcb.swap(S): built[P['page']] = new; json.dump(built, open(fb, 'w', encoding='utf-8'), ensure_ascii=False); pics.append(P['page']); continue
                 print('not possible in place: the page is built again, its parts lose their places on the board (`epcb.py place` puts them back)')
             a.append(n)
         gone = set(built) - {P['page'] for P in everything.values()}
         if gone: print('note: page %s has no file in pages/ any more, delete it in EasyEDA' % sorted(gone))
+        if not a and pics: return png(*pics)
         if not a: return print('all pages are up to date')
     c = pcblib.config(); fi, fp = pcblib.path('build', 'sch', 'ids.json'), pcblib.path('build', 'pins.json'); ids = json.load(open(fi)) if os.path.exists(fi) else {}; pins = json.load(open(fp, encoding='utf-8')) if os.path.exists(fp) else {}; err = 0
     for n in a:
         P = everything[n]; v = epcb.js('sch_page', {'P': P, 'power': c.get('power_nets', []), 'ground': [c['rules']['plane_net']] + c.get('ground_nets', []), 'old': ids.get(P['page']), 'fresh': not ids}, 900)
         ids[P['page']] = v['created']; json.dump(ids, open(fi, 'w')); pins = {**{k: x for k, x in pins.items() if k in refs}, **v['pinNets']}; json.dump(pins, open(fp, 'w', encoding='utf-8')); built[P['page']] = plain(P) if not v['errs'] else None; json.dump(built, open(fb, 'w', encoding='utf-8'), ensure_ascii=False); err += len(v['errs']) + len(v['notRemoved'])
-        print(P['page'], {k: len(x) for k, x in v['created'].items()}, 'ERRORS:\n  ' + '\n  '.join(v['errs']) if v['errs'] else 'no errors', 'could not remove %s' % v['notRemoved'] if v['notRemoved'] else ''); png(P['page'])
+        print(P['page'], {k: len(x) for k, x in v['created'].items()}, 'ERRORS:\n  ' + '\n  '.join(v['errs']) if v['errs'] else 'no errors', 'could not remove %s' % v['notRemoved'] if v['notRemoved'] else ''); pics.append(P['page'])
+    if pics: png(*pics)
     return err > 0
 
 
