@@ -33,6 +33,7 @@ def layer(fn):
         elif k=='R': dr.rectangle([*px((p[0]-v[0]/2,p[1]+v[1]/2)),*px((p[0]+v[0]/2,p[1]-v[1]/2))],fill=1)
         elif k=='O':
             w,h=v[:2]; r=min(w,h)/2; line((p[0]-(w/2-r),p[1]-(h/2-r)),(p[0]+(w/2-r),p[1]+(h/2-r)),2*r)
+        elif k=='Rect' and len(v)>2: c,z=math.cos(math.radians(v[2])),math.sin(math.radians(v[2])); dr.polygon([px((p[0]+x*c-y*z,p[1]+x*z+y*c)) for x,y in ((-v[0]/2,-v[1]/2),(v[0]/2,-v[1]/2),(v[0]/2,v[1]/2),(-v[0]/2,v[1]/2))],fill=1)      # rotated pad: macro 21,1,w,h,0,0,angle
         elif k in mac: dr.polygon([px((p[0]+x,p[1]+y)) for x,y in mac[k]],fill=1)
         elif k=='RoundRect': r,x1,y1,x2,y2=v[:5]; hx,hy=max(abs(x1),abs(x2))+r,max(abs(y1),abs(y2))+r; dr.rectangle([*px((p[0]-hx,p[1]+hy)),*px((p[0]+hx,p[1]-hy))],fill=1)
         else: raise SystemExit('aperture type %s is not known to this script'%k)
@@ -107,6 +108,7 @@ for p,a,b in zip(pads,r0,r1): N[p[2]].append((p,a,b))
 sh=defaultdict(set)
 for p,a in zip(pads,r0): sh[a].add(p[2])
 print('shorts:',[sorted(s) for a,s in sh.items() if a and len(s)>1] or 'none')
+if any(a and len(s)>1 for a,s in sh.items()): print('  on this %.3f mm grid copper closer than about %.2f mm melts together. Redraw the place with copper.draw at 0.01 mm before you call it a short.'%(G,3*G))
 gnd=[(p,b) for p,a,b in N[PLANE]]; g_=[b for _,b in gnd]; main=max(set(g_),key=g_.count) if g_ else 0; lost=sum(b!=main for b in g_)
 print(PLANE,'pads',len(gnd),'not reaching the plane through copper >= %.2f mm:'%W,[(p[0]+'.'+str(p[1]),round(p[4],2),round(p[5],2)) for p,b in gnd if b!=main] or 'none')
 for n,L in sorted(N.items()):

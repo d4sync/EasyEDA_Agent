@@ -46,6 +46,7 @@ def draw(fn, X0, Y0, w, h, g):
         if k == 'C': disc(p, v[0] / 2, f)
         elif k == 'R': box(v[0] / 2, v[1] / 2)
         elif k == 'O': r = min(v[:2]) / 2; line((p[0] - v[0] / 2 + r, p[1] - v[1] / 2 + r), (p[0] + v[0] / 2 - r, p[1] + v[1] / 2 - r), 2 * r, f)
+        elif k == 'Rect' and len(v) > 2: c, z = math.cos(math.radians(v[2])), math.sin(math.radians(v[2])); poly([(p[0] + x * c - y * z, p[1] + x * z + y * c) for x, y in ((-v[0] / 2, -v[1] / 2), (v[0] / 2, -v[1] / 2), (v[0] / 2, v[1] / 2), (-v[0] / 2, v[1] / 2))], f)      # rotated pad: macro 21,1,w,h,0,0,angle
         elif k in mac: poly([(p[0] + x, p[1] + y) for x, y in mac[k]], f)
         elif k == 'RoundRect':
             r = v[0] / 2; hx, hy = max(abs(v[1]), abs(v[3])), max(abs(v[2]), abs(v[4])); box(hx + r, hy); box(hx, hy + r); [disc((p[0] + a * hx, p[1] + b * hy), r, f) for a in (-1, 1) for b in (-1, 1)]
