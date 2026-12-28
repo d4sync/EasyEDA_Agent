@@ -73,6 +73,7 @@
 | **Layout first** | Position, copper, EMI/EMC, current, voltage and heat come before everything else: a written verdict for every chip, plug, coil and transistor, given on its real close-up. |
 | **Fits before it is routed** | A height map of the free space below the case and above the thing it is mounted on, made before the parts are placed; real 3D collision check after it. |
 | **Schematics &amp; parts** | Schematics from code, well-stocked LCSC parts, datasheets downloaded and read. |
+| **Placement drafts** | Variants and blocks are tried outside EasyEDA: clean picture tiles to look at, hand-drawn trial copper, checks, current loops there and back, blocks from several agents merged into one. |
 | **Independent checks** | DRC, shorts and opens directly in the Gerber files, return paths, differential pairs, impedance, ESD, manufacturability, stock. |
 | **Existing board audit** | Audit any open board with one command — including boards made without these tools. |
 | **Multi-agent review** | Runs a team of strict reviewer agents who work independently first, then challenge each other's findings, in several rounds until nothing important is left. |

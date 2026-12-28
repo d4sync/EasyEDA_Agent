@@ -139,6 +139,21 @@ def main(a):
         def neck(d): ground(False)(d); f = os.path.join(d, 'draft.json'); j = json.load(open(f)); j['items'][1][3] = .15; j['loops'] = [dict(j['loops'][0], f=0, amps=3, max_mV=100, through=[['U2', 'S', 'GND', {'R': 1}]])]; json.dump(j, open(f, 'w'))
         broken('direct current: 3 A through a 0.15 mm track', neck, ['return_path.py', 'draft', 'draft.json'], r'DC: (\d+)\.\d+ mOhm.*TOO LARGE: drop')
     else: print('NOT TESTED: return_path.py, its simulator or node is not on this computer')
+    def drafted(copper=(), move=None):                              # a draft of the finished board
+        def go(d):
+            P = json.load(open(os.path.join(d, 'placement.json'), encoding='utf-8')); [r.__setitem__(slice(1, 3), move[r[0]]) for r in P if r[0] in (move or {})]; os.makedirs(os.path.join(d, 'drafts', 'A'))
+            for n, v in (('placement', P), ('copper', {'items': list(copper)})): json.dump(v, open(os.path.join(d, 'drafts', 'A', n + '.json'), 'w'))
+            json.dump({'ONE': ['U1', 'C2'], 'TWO': ['J2']}, open(os.path.join(d, 'drafts', 'blocks.json'), 'w')); [shutil.copytree(os.path.join(d, 'drafts', 'A'), os.path.join(d, 'drafts', n)) for n in ('ONE', 'TWO')]
+        return go
+    test('draft: the live board is clean', project(top, 'dlive'), ['draft.py', 'check', '.'], r'^\.: 10 parts, 0 errors, 0 to look at, 7 of 7', 0)
+    test('draft: pictures', project(top, 'dtiles', drafted()), ['draft.py', 'tiles', 'A'], r'^\d+ pictures\. Open every one', 0)
+    test('draft: the real bodies in 3D', project(top, 'd3d', drafted(move={'U1': [19.5, 9.0]})), ['draft.py', 'view3d', 'A', 'v.png', '5', '0', '35', '25'], r'v\.png', 0)
+    test('draft: two parts on one place', project(top, 'dpart', drafted(move={'R1': [10.5, 19.0]})), ['draft.py', 'check', 'A'], r'ERROR +PADS of R\d and R\d are 0\.00', 1)
+    test('draft: a via hole in a pad', project(top, 'dvia', drafted([['via', 'VBUS', 13.6, 11.25, .3, .6]])), ['draft.py', 'check', 'A'], r'ERROR .*inside the pad of C1\.2', 1)
+    test('draft: a track over a foreign pad', project(top, 'dshort', drafted([['track', '3V3', 'L1', .2, [[12.0, 11.25], [15.0, 11.25]]]])), ['draft.py', 'check', 'A'], r'ERROR +track 3V3 and C1\.2: 0\.00 mm apart', 1)
+    test('draft: a row of vias cuts the planes', project(top, 'drow', drafted([['via', 'VBUS', 30 + .6 * i, 10, .3, .6] for i in range(6)])), ['draft.py', 'check', 'A'], r'look +a row of vias cuts a slot of 3\.9', 0)
+    test('draft: openings travel with their part', project(top, 'dcut', drafted(move={'J1': [6.7, 14]})), ['-c', "import sys; sys.path.insert(0, r'%s'); import draft; from shapely import affinity; a, b = draft.Draft('.').cuts, draft.Draft('A').cuts; assert not a.is_empty; print('moved %%.2f' %% (b.bounds[0] - a.bounds[0]))" % HERE], r'^moved 3\.00', 0)
+    test('draft: blocks become one, foreign parts are named', project(top, 'dmerge', lambda d: (drafted(move={'U1': [19.5, 7.0]})(d))), ['draft.py', 'merge', 'ALL', 'ONE', 'TWO'], r'^TWO also moved parts of other blocks, not taken: U1[\s\S]*2 blocks', 0)
     ok = 0; skip = 0
     def one(t):
         name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out, re.M) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out

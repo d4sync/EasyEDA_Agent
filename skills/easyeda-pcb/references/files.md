@@ -9,6 +9,7 @@ All sources are small text files, so they can be compared, backed up and rebuilt
 | `parts.json` | you | LCSC codes for R and C values missing in the built-in table: `{"R": {"4.99k": "C…"}, "C": {}}` |
 | `setup.json` | you | outline, holes, cut-outs, keep-outs, layers, rules, net classes, pairs |
 | `loops.json` | you | current loops for `return_path.py`: source pads, parts that close the loop, limits (inductance, area, voltage drop), and what was seen on each picture; keys in its `-h` |
+| `drafts/<name>/placement.json`, `copper.json` | you, `draft.py` | a placement draft with its trial copper: `{"items": [["track", net, "L1", width, [[x, y], …]], ["via", net, x, y, hole, diameter], ["area", net, "L4", [[x, y], …]]]}`; beside them `drafts/blocks.json` (`{"BLOCK": ["U1", …]}`), `shared.json` (copper of several blocks), `heights.json` |
 | `placement.json` | you | `[["U1", x, y, rotation, "top"], …]`, mm |
 | `routes/<block>.py`, `routes/ORDER` | you | the copper (`routing.md`) |
 | `docs/accepted.md` | `auto.py accept` | what was left as it is on purpose, and why; valid for one result only |

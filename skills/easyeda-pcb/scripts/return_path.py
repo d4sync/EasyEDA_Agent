@@ -49,7 +49,7 @@ def job(lo):
     for ref, x, y, z in lo['through']:
         pad = lambda n: ['%s.%s' % (ref, n) if re.fullmatch(r'#.*', str(n)) is None and not str(n).startswith('@') and str(n).isdigit() else '%s.@%s' % (ref, str(n).lstrip('@'))]
         P.append(dict(id=ref, a=pad(x), b=pad(y), model='RLC' if 'C' in z else 'RL', params=dict(C=z['C'], ESR=z.get('ESR', .01), ESL=z.get('ESL', 5e-10)) if 'C' in z else dict(R=z.get('R', 1e-3), L=z.get('L', 0))))
-    return dict(name=lo['name'], f=lo.get('f', min(3e8, 1 / math.pi / tr)), quality=lo.get('quality', 1), region=lo.get('region', 'auto'), parts=P)
+    return dict(name=lo['name'], f=lo.get('f', min(3e8, 1 / math.pi / tr)), quality=lo.get('quality', 1 if lo.get('f', 1) else 2), region=lo.get('region', 'auto'), parts=P)
 
 
 def unique(loops):

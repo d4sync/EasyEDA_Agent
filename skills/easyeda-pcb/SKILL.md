@@ -79,6 +79,7 @@ The schematic is the input: get it right early, check it against the datasheets,
 | **the layout walk** | `layout.py` (measures loop, copper, vias, return path, current, heat, height at every important part) · `layout.py shots` (close-ups) · `layout.py judge file.json` |
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
 | simulation | `calc.py` · `impedance.py` · `flow.py` · `heat.py` · `transient.py` (load steps, hot plugging, charging) · `overlay.py` |
+| **placement drafts** | `draft.py start NAME` · `tiles NAME` (clean pictures to look at) · `look NAME out.png x0 y0 x1 y1` · `view3d NAME out.png x0 y0 x1 y1 35` (real bodies, tilted) · `check NAME` · `merge ALL BLOCK …` · `loops NAME`: parts moved and trial copper drawn by hand without EasyEDA, one copy per block |
 | **current loops, there and back** | `return_path.py` (loops.json, on the Gerber files) · `return_path.py draft file.json` (before anything is routed) · `return_path.py seen NAME "what the picture shows"` · `return_path.py doc` (record with pictures for the owner) |
 | does it fit | before the placement: `fit3d.py room` (height left below the case and over the thing the board is mounted on) · `rt.py spot W H X Y tall 3.2`; after it: `fit3d.py` (hits, too close, sideways) · `fit3d.py pic` |
 | everything at once | `audit.py` → `build/audit/SUMMARY.md` |
