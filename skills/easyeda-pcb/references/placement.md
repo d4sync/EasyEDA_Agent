@@ -54,7 +54,7 @@ Holes count as obstacles too: locating pegs of sockets and nuts are holes in the
 - high-frequency capacitor at its pin with a short ground end, bulk capacitor behind it in the direction of the current
 - order plug, protection, capacitor, chip; the supply side of a clamp towards the plug
 - the feedback network on the quiet side, away from coil and switch pin
-- crystal at its pins, capacitors symmetrical
+- crystal at its pins, capacitors symmetrical. On a 4-pin crystal the two active pins lie on a **diagonal**: try all four rotations on paper. Right is the one where one track enters the near active pad from the side and the other passes along the edge to the far one; if a track has to go round a ground pad and the whole body, turn the part by 90 degrees. Then the capacitors stand outside, each with its own ground via, and no via of another net closer than about 0.5 mm. "It is only a slow crystal" is no reason to accept the detour
 - 1 to 1.5 mm free in front of the busy side of a fine-pitch chip
 - rows in one line and direction, even gaps, equal channels placed equally
 - room round the parts the owner has placed: at least 1 mm
