@@ -29,6 +29,7 @@ How to judge an entry: **A** can give a wrong board or lose work, **B** costs ti
 | 2026-12-28 | `auto.py begin` made a backup without the EasyEDA project when `pcb.json` has no `file`: the project is now exported through the API, in slices, because one answer may hold 8 MB at most |
 | 2026-12-28 | a DRC that EasyEDA could not finish looked like a pass: `epcb.py drc` now stops with "NOT a pass" |
 | 2026-12-28 | `push` runs in one command group: one step for undo, rolled back as a whole when the snippet breaks off |
+| 2026-12-29 | that command group lost 106 of 2291 tracks on a large board; tracks and pours are created outside it now. Proven on that board with a version without any group; the mixed version has only been checked for syntax |
 | 2026-12-28 | `epcb.py find [--stock]`: many searches in one call, sorted by stock |
 | 2026-12-28 | "not sold at LCSC" and "no connection" are two different messages in `parts.py stock` |
 | 2026-12-28 | "gave no JSON" says what may have happened, questions are asked once more |
