@@ -20,6 +20,7 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - Reverse polarity: plugs of LiPo cells are not standardised. Print + and − beside the connector and protect with a FET if the owner uses loose cells.
 - Two cells in series need balancing and protection for each cell. The minus of the pack is not ground when the protection sits in the minus line; keep these nets apart in name and copper.
 - A battery supplies tens of amperes into a short: battery copper is fused or protected as near to the connector as possible, no signal vias in between, nothing under screw heads.
+- **Look for faults that nobody would notice.** The fab minimum says what can be etched, not what a solder bead does. Copper of the two ends of a fuse nearly meeting below its body, or system ground close to the cell's minus in front of the protection transistors: a bridge there removes the protection and the device goes on working. Such gaps get 0.4 mm or more, below a fuse body no copper at all.
 - **No ceramic capacitor directly across a cell before the first fuse or cut-off.** A cracked one is a short that nothing switches off: 2 to 8 A, hot enough to burn. Behind the fuse, or two in series, or a soft-termination type, or leave it out and check the ripple.
 - Think of the cracked capacitor on every rail: does something limit the current and does anybody notice? A fuse that holds 10 A does not see a fault of 3 A.
 - Charging stops outside the temperature window of the **cell** (often 0 to 45 °C) by hardware: the divider at the NTC input decides it, not the firmware. Many chargers go on to 60 °C by default, and return to defaults after their watchdog.
@@ -101,7 +102,7 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - The metal tabs of a connector go to ground, and its keep-out from the drawing (often also on copper under switches) is kept.
 - Distance of a connector from the board edge comes from its drawing: a plug that touches the case first does not reach its contacts.
 - Connector retention: more than the signal pads must be soldered. Hand force on side buttons goes into the board: anchor pads, enough edge.
-- Same connector type for two different voltages: do not. If you must, a clear print.
+- Same connector type for two different voltages: do not. If you must, a clear print, **and a pin order that survives the wrong plug**: same position for ground and data on both, and the pin that is the supply on one left open on the other.
 
 ## Test points
 - Every rail, ground (several, spread), every bus, reset, boot, enable lines and power-good. 1.0 to 1.5 mm, on one side, reachable when the board is mounted.
