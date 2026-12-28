@@ -159,6 +159,9 @@ def main(a):
     rows = {'four corners': [[3, 3], [37, 3], [3, 27], [37, 27]], 'one short side': [[2, 3], [2, 15], [5, 27]]}
     test('bending: a long free half is worse', project(top, 'bend', lambda d: json.dump({'supports': rows}, open(os.path.join(d, 'bend.json'), 'w'))), ['bend.py'], r'^ok +four corners[\s\S]*^(look|TOO MUCH) +one short side', None)
     test('bending: two supports are not enough', project(top, 'bend2', lambda d: json.dump({'supports': {'two': [[3, 3], [37, 27]]}}, open(os.path.join(d, 'bend.json'), 'w'))), ['bend.py'], r'at least three supports', 'bad')
+    REFL = "import sys; sys.path.insert(0, r'%s'); import reflect as r; c = {'v': 1, 'MHz': 5, 'path': [['R', 'RS'], ['line', 75, 150, 6.667]], 'load': {'pF': .001}}; a = r.answer(c, .05, [25], 0, 2 ** 15)[2][0].max(); b = r.answer(c, .05, [25], 50, 2 ** 15)[2][0].max(); assert abs(a - 1.5) < .02 and abs(b - 1) < .01, (a, b); print('reflection %%.2f, matched %%.2f' %% (a, b))" % HERE
+    test('reflections: 25 ohm into an open 75 ohm line', project(top, 'refl'), ['-c', REFL], r'^reflection 1\.5\d, matched 1\.00', 0)
+    test('reflections: length against the wavelength', project(top, 'refl2'), ['reflect.py', 'len', '1.6', '--delay', '6.04', '80', '20'], r'1/20 = 37\.8 mm[\s\S]*80\.0 mm +TRANSMISSION LINE[\s\S]*20\.0 mm +short', 0)
     ok = 0; skip = 0
     def one(t):
         name, d, cmd, want, code = t; c, out = run(d, *cmd); trace = 'Traceback' in out; fine = not trace and re.search(want, out, re.M) is not None and (code is None or (c != 0 if code == 'bad' else c == code)); return name, fine, c, out
