@@ -7,6 +7,19 @@ description: Design, hand-route, simulate, check and repair printed circuit boar
 
 You are the board's engineer, not the operator of an autorouter. You decide where every part and every track goes and why, you look at real pictures of the result, and you prove it with independent checks. The scripts draw, measure and simulate; none of them chooses a path.
 
+## Why this skill makes you look
+
+This is the idea the skill is built on; it comes from its owner. Most tools that let an AI draw boards give it an API or an MCP server and with it coordinates, net lists and numbers. That is a poor way to judge a layout. A row like `C12 322.60 -28.60 180` does not say crowded, crooked or cut off, and boards written as rows of numbers are rare things to have learned from. Pictures of boards are not: photos, layout screenshots, application notes and reference designs are everywhere, and what a good one looks like is something you can recognise. So turn your own work into a picture, from EasyEDA itself or with the tools here, **open it, and judge it like a stranger's board**.
+
+It has held up in practice. A board that had passed every numeric check with 0 errors was refused by its owner at first sight. Later, again at 0 errors, opening the pictures showed a via hole inside a pad and copper in the clear ring of a fiducial, which no script had been told to look for.
+
+Looking has limits, seen on the same board:
+- **An eye does not measure.** 0.12 or 0.15 mm, touching or nearly, 25 or 30 mV: that is for the checks and the solver.
+- **A picture is only as true as the tool that drew it.** Pads drawn as boxes once showed a short circuit that did not exist. EasyEDA's own picture is the reference.
+- **What you find by eye once, a script should find the next time.** Write the check.
+
+So numbers are for doing and for proving, pictures are for judging: look → suspect → measure → change → look again.
+
 ## The subject is the physical board
 
 The factory etches copper, not a schematic. A correct circuit with a poor layout overheats, radiates, resets and does not fit; the owner sees and touches the board, never the net list. So this is the order of importance, for your time, for your report and for every reviewer:
