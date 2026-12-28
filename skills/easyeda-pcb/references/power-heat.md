@@ -11,6 +11,15 @@ Judge:
 - Dense spots (above about 10 A per mm of width) beside a pad are normal when they are shorter than the pad. In the middle of an area they mean a bottleneck. Look at the picture: `epcb.py photo top`, `overlay.py flow full_load top`.
 - Current does not share equally between vias. The first row takes most.
 
+## A supply that has to change layers
+Seen on a USB-C plug whose two supply pads lie on both sides of the data pins: the far pad went down through three vias in a row, over a narrow area and up again through the three vias of the near pad. On average everything was within the limit, and still it was poor.
+
+- **Vias do not share equally.** The one nearest to the pad takes the most (0.56 A of 1.1 A with three in a row). Put them in two rows right at the pad, not in one line away from it, and look at the current of the busiest one, not at the sum.
+- **Count each layer change twice**: down and up again both need the full number.
+- **Lead the lower area to the place where the current is needed** (the surge protector, then the capacitor) and come up there, instead of loading the vias and the copper of the other pad with everything.
+- **Calculate the bad case too**: one of two parallel plug contacts worn, all current through the other pad. Its ground pads need as many vias as the supply.
+- A short via of 0.3 mm at 1.5 A loses only about 4 mW, so the limit of 1 A is margin and not the point where it burns. Say so when there is no room for more, for example below a chip.
+
 ## Behaviour over time: `transient.py`
 `flow.py` and `heat.py` know only the steady state. Many boards fail in the first millisecond or after half an hour. Always calculate three things ("time" and "charge" in `sim.json`):
 - **The largest load step from the weakest source**: radio burst, motor start, back light, with a nearly empty cell and the highest resistance of cell, plug, switch and regulator. Does the supply stay above the minimum of the chip? If not: bigger capacitor (helps for microseconds), lower resistance, a buck-boost, or a firmware rule that is written down.
