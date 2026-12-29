@@ -17,6 +17,8 @@ PAGE = {'page': '01_Power', 'texts': [{'x': 60, 'y': 780, 'text': 'USB-C in, 3.3
 - Values not in the built-in table go into `parts.json`: `{"R": {"4.99k": "C…"}, "C": {…}}`.
 - Net names: `3V3`, `VBUS`, `USB_DP`/`USB_DM`, clocks with `CLK` or `SCK`. The EMC check guesses fast nets from the names. List power rails in `pcb.json` under `power_nets` to get power flags.
 - After a page is rebuilt its parts are new parts: `epcb.py import` puts them outside the board on the top side, so run `epcb.py place placement.json` and `epcb.py netcheck` again. For another part number, or a part that is not fitted, `sch_build.py update` (or `auto.py go`) exchanges it in place, and nothing moves.
+- Another footprint on a finished board (a socket lying down against one standing up): do not rebuild the page. `sch_SourcePrimitiveComponent.replace` refuses a symbol of another size, so remove that one symbol with its own wires and flags, add the new one, look at the page (longer stubs may lie on a neighbour's wire, and the net list does not always show it), compare `build/netlist.txt` before and after, then `epcb.py import`: only this part becomes new on the board, all copper stays. Then place it, and delete or move by hand only the tracks and vias at its old pads.
+- Connectors of the same family from other makers often carry the library's pin numbers from the opposite end. Assign nets by where the contact stands relative to the solder tails and the key of the plug, not by the number, or a shared cable swaps supply and ground.
 
 ## Check before you go on
 
