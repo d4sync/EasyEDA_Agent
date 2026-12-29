@@ -36,3 +36,4 @@ How to judge an entry: **A** can give a wrong board or lose work, **B** costs ti
 | 2026-12-28 | the smoke template has a `spec.md`, so the chain does not stop at its first step |
 | 2026-12-28 | `epcb.py stackup` compares EasyEDA's layers with those of the calculations; `epcb.py mark` shows a place on the owner's canvas |
 | 2026-12-28 | EasyEDA's own circuit rules are a step of the chain (`sch_review.py`) |
+| 2026-12-29 | `labels.py plan --doc / apply --doc`: tidy names on a dense board, the rest on the document layer; `labels.json` for places by hand; names crossing drawn silkscreen lines are found; only changed labels are written |

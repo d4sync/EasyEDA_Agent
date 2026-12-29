@@ -56,6 +56,13 @@ At least one honest review by yourself with fresh eyes, starting from the net li
 ## 10. Finish
 Silkscreen: first the free texts (`labels.py texts texts.json`), then the designators (`labels.py plan`, look, `apply --hide`), test points for every rail and bus, board name and revision, polarity and warnings where a hand could do damage. Then the documents from the templates: `docs/bringup.md`, `docs/ordering.md`, `docs/firmware-rules.md` if there is a controller, `HANDOFF.md`. `auto.py release V1` makes the files, checks them again and puts them into one folder.
 
+A tidy silkscreen on a dense board, as an owner asked for it ("the designators hurt the eyes"):
+- One letter size (1.0 mm) and two directions, 0 and 90 degrees. Footprints bring 0/90/180/270 and 1.14 mm: that alone makes the mess.
+- Chips, connectors, coils, switches, transistors, diodes, crystals carry their names. Small resistors and capacitors only where a whole regular row or column can carry them (termination resistors beside a header). One name among bare neighbours looks like chance: all of a group or none.
+- What has no room goes to the document layer, small, on the middle of its part. It is not printed, and the owner still finds every part on the screen.
+- Then taste: `plan --doc`, open the picture, write `labels.json` (places given by hand, names to send away), plan again. Partners get the same side (two speaker plugs, two buttons). Two names in one line need 1.5 mm between them, or they read as one word.
+- Look at `epcb.py photo top` afterwards. Lines the owner drew on the silkscreen (the outline of a Pi) cut through names; the tool sees them now, the eye saw them first.
+
 ## 11. Report
 Short, in the owner's language, with pictures. What works on paper, the limits in plain numbers ("3 A continuous with a small fan, 1.5 A in a closed case"), what is not proven, what the owner has to do next. Ordering and paying is the owner's step.
 

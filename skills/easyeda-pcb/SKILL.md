@@ -87,7 +87,7 @@ The schematic is the input: get it right early, check it against the datasheets,
 | schematic | `sch_build.py PAGE` → look at `build/sch/*.png` · `sch_build.py update` (only what changed, other part numbers in place) · `sch_build.py drc` · `epcb.py netlist` · `sch_review.py` (EasyEDA's own circuit rules) |
 | board | `epcb.py import` · `epcb.py setup setup.json` · `epcb.py stackup` · `epcb.py place placement.json` · `epcb.py netcheck` |
 | routing | `rt.py spot W H X Y` (free places) · `rt.py img` → write `routes/<block>.py` → `rt.py check` → `epcb.py plan` → `epcb.py push` |
-| silkscreen, at the end | `labels.py texts texts.json` · `labels.py plan` · `labels.py apply --hide` · `labels.py check` |
+| silkscreen, at the end | `labels.py texts texts.json` · `labels.py plan --doc` · `labels.py apply --doc` · `labels.py check` (dense board: one letter size, what has no room goes to the document layer); `plan` / `apply --hide` for a board with room |
 | looking | `epcb.py shot [L1,L4] [x0 y0 x1 y1]` · `epcb.py shot3d` · `epcb.py photo top` · `look.py` / `look.py make` / `look.py note` |
 | **the layout walk** | `layout.py` (measures loop, copper, vias, return path, current, heat, height at every important part) · `layout.py shots` (close-ups) · `layout.py judge file.json` |
 | checks | `rt.py check / neck` · `epcb.py drc` · `epcb.py gerber` + `gerber_check.py .` · `board_check.py` · `dfm.py` · `emc_check.py` · `labels.py check` |
