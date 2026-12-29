@@ -35,6 +35,8 @@ PowerShell does not capture the output of `easyeda-pro` in a variable; use a pip
 - After scripted edits EasyEDA keeps old nets and pad boxes. Save, close and reopen the PCB before you trust the DRC. `push` and `drc` do this.
 - On reload EasyEDA splits, merges and renames tracks. Never keep ids; compare geometry.
 - A track with a branch in its middle is cut there the moment it is created. Inside a command group the pieces are lost without an error (seen on 4.1.140: 106 of 2291 tracks). `push` therefore creates tracks outside the group; so undo takes them back one by one, and the way back to the old state is `auto.py restore`.
+- The other way round: when a branch is deleted, the two straight pieces left on either side are joined into one track with a NEW id, so a delete list made before misses it and old copper stays on the board without an error. After every partial change read the board again and compare the drawn shapes per net and layer with the plan, not the ids.
+- A tiny track that lies completely inside a via (a kink of 0.06 mm between pad and via) gave two "Connection Error" entries on both tracks at the via although everything touched. Let the track run straight into the centre of the via; the error is gone.
 - Two overlapping tracks of one net that run side by side less than about 0.05 mm apart are pulled onto one line. `push` then reports one track as missing for ever: put them on the same line in `routes/`.
 - A copper area that only touches the edge of a pad counts as open in EasyEDA's DRC although an offline geometry check calls it joined. Let areas reach at least 0.2 mm into the pad.
 - Two tracks on top of each other count twice in the pair length.

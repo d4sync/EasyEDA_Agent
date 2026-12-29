@@ -60,6 +60,7 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 - Radio peaks: an ESP32 draws several hundred mA for a moment. Regulator, capacitors and battery path must supply it without a dip.
 - Module antenna over the board edge or with the free area of the datasheet, no copper on any layer, no battery, display, screw or USB shell nearby.
 - Pins that only exist as inputs, or are used by the flash inside the module: check before the schematic, not after.
+- External flash: its place belongs in the first placement plan, not into the space left over. Compare its pin order round the package with the order of the flash pins of the controller; in the right rotation all six lines run on one layer without a via. If the wide SOIC-8 does not fit beside the pins, look for the same chip as USON-8 2 x 3 mm before you accept long lines with vias. Its capacitor sits at the supply pin; the decoupling of the controller's neighbouring supply pins must still have room.
 - Default pins of the framework: many cores open a serial port on fixed pins before your code runs. Whatever hangs there sees traffic at each start; do not put a power switch on them.
 - What does the board do when this chip is empty or hangs? Charging, switching off and all protections must work without it.
 - What does every output do before the firmware runs? Motors, backlights, amplifiers and power switches get a resistor that keeps them off.
