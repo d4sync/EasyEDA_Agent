@@ -33,6 +33,9 @@ Contents: USB-C input · battery and charger · switching regulator · linear re
 
 ## Switching regulator
 - Input capacitor loop first, everything else later. High-frequency ceramic 100 nF directly at the pins in addition to the large ones.
+- **Count a ceramic input capacitor by what is left at the rail voltage, not by its label.** A 10 µF 25 V 0805 X5R can keep only about 3 µF at 8.4 V: open the DC bias curve of the exact part. No curve: say that the number is assumed. Use the same reduced value in every loop and ripple calculation, and include the other capacitors on the same area before calling one too small.
+- **SOT-23-6 regulators with GND, SW, VIN side by side**: a capacitor laid across pins 1 and 3 gives the smallest input loop (about 0.3 nH), but the switch node then squeezes between its two pads: an 0805 leaves 0.3 mm of copper, a 1206 leaves more than 1 mm for nearly the same loop. TI measured three layouts of this package in SLVA922 (loop inductance, ringing, temperature); compare with that, not only with the drawing in the data sheet.
+- **Look for the maker's application report and evaluation board of the same package**, not only for the layout page of the data sheet: they show real copper and measured results, so "different from the drawing" can be told apart from "worse".
 - Capacitance at the working voltage, coil by saturation at the peak current and highest temperature.
 - Feedback: divider at the pin, sense track from the output capacitor, not from the coil, away from the switch node.
 - Enable pin with a divider, not with a resistor and capacitor straight from the input: when the input collapses, a charged capacitor holds the pin above VIN, which many sheets forbid.
